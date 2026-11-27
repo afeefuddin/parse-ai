@@ -22,7 +22,8 @@ export interface ValueCardProps {
   reviewable: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
-  onShowSource: (id: string) => void;
+  /** `scrollPage`: also bring the document pane on screen (narrow layouts, where it sits below the list). */
+  onShowSource: (id: string, scrollPage?: boolean) => void;
   onReviewed: (value: ValueDto, response: ReviewResponseDto, request: ReviewRequest) => void;
 }
 
@@ -105,7 +106,13 @@ export function ValueCard({
       aria-labelledby={labelId}
       aria-current={selected ? 'true' : undefined}
       onFocus={() => onSelect(value.id)}
-      onClick={() => onSelect(value.id)}
+      // Anywhere on the card shows its quote; controls inside it keep their own click.
+      onClick={(event) => {
+        const target = event.target as Element;
+        if (target.closest('button, a, input, textarea, select, summary, label')) return;
+        if (window.getSelection()?.toString()) return; // selecting text to copy, not a click
+        onShowSource(value.id);
+      }}
       onKeyDown={onKeyDown}
       className={cx(
         'relative cursor-pointer scroll-mt-2 overflow-hidden rounded-lg border bg-sheet px-4 py-3 transition-[border-color,box-shadow] duration-150',
@@ -134,7 +141,7 @@ export function ValueCard({
           quote={value.evidence.quote}
           label={corrected ? 'Extraction source' : 'Source'}
           selected={selected}
-          onClick={() => onShowSource(value.id)}
+          onClick={() => onShowSource(value.id, true)}
         />
       )}
 

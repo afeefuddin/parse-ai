@@ -138,11 +138,12 @@ function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
   const retry = useRetryAny();
   const { progress } = doc;
   return (
-    <tr className="border-b border-rule align-top last:border-b-0 hover:bg-desk/50">
+    // The title link stretches over the whole row, so anywhere on it opens the document.
+    <tr className="relative cursor-pointer border-b border-rule align-top last:border-b-0 hover:bg-desk/50">
       <td className="px-4 py-3.5">
         <Link
           href={`/documents/${encodeURIComponent(doc.id)}`}
-          className="font-medium text-ink hover:underline"
+          className="font-medium text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
         >
           {doc.title}
         </Link>
@@ -160,7 +161,7 @@ function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
             )}
             <Button
               size="sm"
-              className="mt-1.5"
+              className="relative z-10 mt-1.5"
               disabled={retry.isPending}
               onClick={() => retry.mutate(doc.id)}
               aria-label={`Retry extraction of ${doc.title}`}

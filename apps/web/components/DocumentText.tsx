@@ -12,14 +12,14 @@ export function DocumentText({
   text,
   values,
   activeId,
-  reveal = 0,
+  reveal = { n: 0, scrollPage: false },
   versionNumber,
 }: {
   text: string | null;
   values: readonly ValueDto[];
   activeId: string | null;
   /** Bumped when the reviewer clicks a value's source pill: always scroll to it and replay the highlight. */
-  reveal?: number;
+  reveal?: { n: number; scrollPage: boolean };
   versionNumber: number;
 }) {
   const pane = useRef<HTMLPreElement>(null);
@@ -45,7 +45,7 @@ export function DocumentText({
     const markBox = mark.getBoundingClientRect();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Asked for explicitly: on narrow screens the pane sits below the list, so bring it into view first.
-    if (reveal > 0)
+    if (reveal.scrollPage)
       container.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     if (markBox.top >= paneBox.top + 24 && markBox.bottom <= paneBox.bottom - 24) return;
     container.scrollTo({
@@ -87,7 +87,7 @@ export function DocumentText({
             const active = activeId !== null && s.ids.includes(activeId);
             return (
               <mark
-                key={`${s.start}-${active ? `on-${reveal}` : 'off'}`}
+                key={`${s.start}-${active ? `on-${reveal.n}` : 'off'}`}
                 data-active={active}
                 className={
                   active ? 'evidence-active' : 'evidence-passive bg-transparent text-current'

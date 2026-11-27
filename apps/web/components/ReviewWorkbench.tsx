@@ -30,10 +30,10 @@ export function ReviewWorkbench({
   const ordered = useMemo(() => sections.flatMap((s) => s.values), [sections]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
-  const [reveal, setReveal] = useState(0);
-  const showSource = useCallback((id: string) => {
+  const [reveal, setReveal] = useState({ n: 0, scrollPage: false });
+  const showSource = useCallback((id: string, scrollPage = false) => {
     setSelectedId(id);
-    setReveal((n) => n + 1);
+    setReveal((r) => ({ n: r.n + 1, scrollPage }));
   }, []);
 
   const selected = ordered.some((v) => v.id === selectedId) ? selectedId : (ordered[0]?.id ?? null);
