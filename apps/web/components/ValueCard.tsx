@@ -68,6 +68,12 @@ export function ValueCard({
     );
   }
 
+  function startChange() {
+    setChanging(true);
+    // The Edit button disappears; carry focus to the review actions it revealed.
+    requestAnimationFrame(() => correctButton.current?.focus());
+  }
+
   function startCorrect() {
     review.reset();
     setCorrecting(true);
@@ -116,7 +122,31 @@ export function ValueCard({
           </h4>
           <span className="text-xs text-graphite">{FIELD_TYPE_LABELS[value.fieldType]}</span>
         </div>
-        <ValueStateBadge state={value.state} gap={missing} />
+        <div className="flex items-center gap-1.5">
+          <ValueStateBadge state={value.state} gap={missing} />
+          {reviewable && !pending && !changing && !correcting && (
+            <button
+              type="button"
+              onClick={startChange}
+              aria-describedby={labelId}
+              aria-label={`Edit review of ${label}`}
+              className="inline-flex items-center gap-1 rounded-md border border-rule px-1.5 py-0.5 text-xs font-medium text-graphite transition-colors duration-150 hover:border-rule-strong hover:bg-desk hover:text-ink"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="size-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <path d="M10.5 2.5l3 3L6 13H3v-3z" strokeLinejoin="round" />
+                <path d="M9 4l3 3" />
+              </svg>
+              Edit
+            </button>
+          )}
+        </div>
       </div>
 
       <ValueBody value={value} missing={missing} corrected={corrected} />
@@ -151,48 +181,35 @@ export function ValueCard({
           onCancel={cancelCorrect}
         />
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {showActions || (pending && !reviewable) ? (
-            <>
-              {value.state !== 'approved' && (
-                <Button
-                  variant={pending ? 'primary' : 'secondary'}
-                  size="sm"
-                  disabled={!canApprove}
-                  onClick={() => send({ action: 'approve' })}
-                  aria-describedby={labelId}
-                >
-                  {review.isPending ? 'Saving…' : approveLabel}
-                </Button>
-              )}
+        (showActions || (pending && !reviewable)) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {value.state !== 'approved' && (
               <Button
-                ref={correctButton}
+                variant={pending ? 'primary' : 'secondary'}
                 size="sm"
-                disabled={!canCorrect}
-                onClick={startCorrect}
+                disabled={!canApprove}
+                onClick={() => send({ action: 'approve' })}
                 aria-describedby={labelId}
               >
-                {value.isGap && !corrected ? 'Enter value' : 'Correct'}
+                {review.isPending ? 'Saving…' : approveLabel}
               </Button>
-              {changing && (
-                <Button variant="quiet" size="sm" onClick={() => setChanging(false)}>
-                  Keep current review
-                </Button>
-              )}
-            </>
-          ) : (
-            reviewable && (
-              <Button
-                variant="quiet"
-                size="sm"
-                onClick={() => setChanging(true)}
-                aria-describedby={labelId}
-              >
-                Change review
+            )}
+            <Button
+              ref={correctButton}
+              size="sm"
+              disabled={!canCorrect}
+              onClick={startCorrect}
+              aria-describedby={labelId}
+            >
+              {value.isGap && !corrected ? 'Enter value' : 'Correct'}
+            </Button>
+            {changing && (
+              <Button variant="quiet" size="sm" onClick={() => setChanging(false)}>
+                Keep current review
               </Button>
-            )
-          )}
-        </div>
+            )}
+          </div>
+        )
       )}
 
       <ReviewHistory reviews={value.reviews} fieldType={value.fieldType} />
