@@ -22,7 +22,11 @@ function listSummary(docs: readonly DocumentSummaryDto[]): string {
   const pending = docs.reduce((n, d) => n + d.progress.pending, 0);
   const inFlight = docs.filter((d) => d.status === 'queued' || d.status === 'extracting').length;
   const failed = docs.filter((d) => d.status === 'failed').length;
-  const parts = [pending === 0 ? 'Nothing waiting for review' : `${pending} value${pending === 1 ? '' : 's'} to review`];
+  const parts = [
+    pending === 0
+      ? 'Nothing waiting for review'
+      : `${pending} value${pending === 1 ? '' : 's'} to review`,
+  ];
   if (inFlight > 0) parts.push(`${inFlight} extracting`);
   if (failed > 0) parts.push(`${failed} failed`);
   return parts.join(' · ');
@@ -69,7 +73,7 @@ export function DocumentList() {
 
       {documents.isPending ? (
         <ListSkeleton />
-      ) : documents.isError ? (
+      ) : !documents.data ? (
         <div role="alert" className="border border-gap/40 bg-gap-tint p-5">
           <p className="font-medium text-gap">Documents could not be loaded.</p>
           <p className="mt-1 text-sm text-ink">{errorMessage(documents.error)}</p>
@@ -80,7 +84,9 @@ export function DocumentList() {
       ) : documents.data.length === 0 ? (
         <div className="border border-dashed border-rule-strong bg-sheet px-6 py-12 text-center">
           <p className="font-medium">No documents yet</p>
-          <p className="mt-1 text-sm text-graphite">Upload a PDF invoice, lease or market report to start reviewing.</p>
+          <p className="mt-1 text-sm text-graphite">
+            Upload a PDF invoice, lease or market report to start reviewing.
+          </p>
           {!uploading && (
             <Button className="mt-4" variant="primary" onClick={() => setUploading(true)}>
               Upload document
@@ -102,11 +108,21 @@ function DocumentTable({ documents }: { documents: readonly DocumentSummaryDto[]
         <caption className="sr-only">Documents with extraction status and review progress</caption>
         <thead className="border-b border-rule text-[13px] text-graphite">
           <tr>
-            <th scope="col" className="px-4 py-2.5 font-medium">Document</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
-            <th scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">Version</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Review</th>
-            <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">Updated</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              Document
+            </th>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              Status
+            </th>
+            <th scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell">
+              Versions
+            </th>
+            <th scope="col" className="px-4 py-2.5 font-medium">
+              Review
+            </th>
+            <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">
+              Updated
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -119,18 +135,24 @@ function DocumentTable({ documents }: { documents: readonly DocumentSummaryDto[]
   );
 }
 
+// Versions are numbered 1..n per document and never deleted, so the latest number is the count.
+const versionCountLabel = (n: number) => `${n} ${n === 1 ? 'version' : 'versions'}`;
+
 function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
   const retry = useRetryAny();
   const { progress } = doc;
   return (
     <tr className="border-b border-rule align-top last:border-b-0 hover:bg-desk/50">
       <td className="px-4 py-3.5">
-        <Link href={`/documents/${encodeURIComponent(doc.id)}`} className="font-medium text-ink hover:underline">
+        <Link
+          href={`/documents/${encodeURIComponent(doc.id)}`}
+          className="font-medium text-ink hover:underline"
+        >
           {doc.title}
         </Link>
         <div className="mt-0.5 text-[13px] text-graphite">
           {DOCUMENT_TYPE_LABELS[doc.type]}
-          <span className="sm:hidden"> · v{doc.currentVersion.number}</span>
+          <span className="sm:hidden"> · {versionCountLabel(doc.currentVersion.number)}</span>
         </div>
       </td>
       <td className="px-4 py-3.5">
@@ -157,7 +179,9 @@ function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
           </div>
         )}
       </td>
-      <td className="hidden px-4 py-3.5 tabular-nums sm:table-cell">v{doc.currentVersion.number}</td>
+      <td className="hidden px-4 py-3.5 tabular-nums sm:table-cell">
+        {versionCountLabel(doc.currentVersion.number)}
+      </td>
       <td className="px-4 py-3.5">
         {progress.total === 0 ? (
           <span className="text-[13px] text-graphite">No values yet</span>
@@ -165,7 +189,9 @@ function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
           <div className="w-36 sm:w-44">
             <ReviewProgress progress={progress} />
             <p className="mt-1.5 text-[13px]">
-              <span className={progress.pending > 0 ? 'font-semibold text-pending' : 'text-graphite'}>
+              <span
+                className={progress.pending > 0 ? 'font-semibold text-pending' : 'text-graphite'}
+              >
                 {needsReviewLabel(progress.pending)}
               </span>
               {progress.carried_over > 0 && (
@@ -186,7 +212,11 @@ function DocumentRow({ doc, now }: { doc: DocumentSummaryDto; now: number }) {
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-label="Loading documents" className="space-y-px border border-rule bg-sheet">
+    <div
+      role="status"
+      aria-label="Loading documents"
+      className="space-y-px border border-rule bg-sheet"
+    >
       {Array.from({ length: 3 }, (_, i) => (
         <div key={i} className="flex items-center gap-6 px-4 py-4">
           <Skeleton className="h-4 w-1/3" />

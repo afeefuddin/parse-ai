@@ -25,7 +25,9 @@ export function DocumentText({
       text
         ? splitHighlights(
             text,
-            values.flatMap((v) => (v.evidence ? [{ id: v.id, start: v.evidence.start, end: v.evidence.end }] : [])),
+            values.flatMap((v) =>
+              v.evidence ? [{ id: v.id, start: v.evidence.start, end: v.evidence.end }] : [],
+            ),
           )
         : [],
     [text, values],
@@ -47,10 +49,13 @@ export function DocumentText({
   }, [activeId, segments]);
 
   return (
-    <section aria-labelledby="document-text-heading" className="flex min-h-0 flex-col border border-rule bg-sheet">
+    <section
+      aria-labelledby="document-text-heading"
+      className="flex min-h-0 flex-col border border-rule bg-sheet"
+    >
       <div className="flex items-baseline justify-between gap-3 border-b border-rule px-4 py-2.5">
         <h2 id="document-text-heading" className="text-sm font-semibold">
-          Document text <span className="font-normal text-graphite">v{versionNumber}</span>
+          Document text <span className="font-normal text-graphite">· Version {versionNumber}</span>
         </h2>
         <p className="truncate text-[13px] text-graphite">
           {activeValue
@@ -61,7 +66,9 @@ export function DocumentText({
         </p>
       </div>
       {text === null ? (
-        <p className="px-4 py-8 text-sm text-graphite">The text appears here once the PDF has been read.</p>
+        <p className="px-4 py-8 text-sm text-graphite">
+          The text appears here once the PDF has been read.
+        </p>
       ) : (
         <pre
           ref={pane}
@@ -76,7 +83,9 @@ export function DocumentText({
               <mark
                 key={`${s.start}-${active}`}
                 data-active={active}
-                className={active ? 'evidence-active' : 'evidence-passive bg-transparent text-current'}
+                className={
+                  active ? 'evidence-active' : 'evidence-passive bg-transparent text-current'
+                }
               >
                 {s.text}
               </mark>

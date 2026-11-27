@@ -15,7 +15,15 @@ const TONES: Record<Tone, string> = {
   error: 'border-gap/50 bg-gap-tint',
 };
 
-function Banner({ tone, title, children }: { tone: Tone; title: string; children?: React.ReactNode }) {
+function Banner({
+  tone,
+  title,
+  children,
+}: {
+  tone: Tone;
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div role="status" className={cx('mb-6 border-l-4 px-4 py-3 text-sm', TONES[tone])}>
       <p className="font-semibold">{title}</p>
@@ -27,21 +35,34 @@ function Banner({ tone, title, children }: { tone: Tone; title: string; children
 const linkClass = 'font-medium underline underline-offset-2 hover:no-underline';
 
 /** Explains, in one place, why this version looks the way it does and where to go instead. */
-export function VersionBanner({ doc, version }: { doc: DocumentDetailDto; version: VersionDetailDto }) {
+export function VersionBanner({
+  doc,
+  version,
+}: {
+  doc: DocumentDetailDto;
+  version: VersionDetailDto;
+}) {
   const retry = useRetry(doc.id);
   const current = doc.currentVersion;
   const isCurrent = version.number === current.number;
   const href = (n: number) => versionHref(doc.id, n, current.number);
-  const previousExtracted = doc.versions.find((v) => v.number < version.number && v.status === 'extracted');
+  const previousExtracted = doc.versions.find(
+    (v) => v.number < version.number && v.status === 'extracted',
+  );
 
   if (version.status === 'superseded') {
     const by = version.supersededByVersion;
     return (
-      <Banner tone="info" title={`Extraction didn't run for v${version.number}`}>
-        {by ? <>v{by} was uploaded before it finished, so the newer version was extracted instead. </> : null}
+      <Banner tone="info" title={`Extraction didn't run for version ${version.number}`}>
+        {by ? (
+          <>
+            Version {by} was uploaded before it finished, so the newer version was extracted
+            instead.{' '}
+          </>
+        ) : null}
         {by && (
           <Link href={href(by)} className={linkClass}>
-            View v{by}
+            View version {by}
           </Link>
         )}
       </Banner>
@@ -50,17 +71,22 @@ export function VersionBanner({ doc, version }: { doc: DocumentDetailDto; versio
 
   if (version.status === 'failed') {
     return (
-      <Banner tone="error" title={`Extraction of v${version.number} failed`}>
+      <Banner tone="error" title={`Extraction of version ${version.number} failed`}>
         <p>{version.failureReason ?? 'No reason was recorded.'}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {isCurrent && (
-            <Button size="sm" variant="primary" disabled={retry.isPending} onClick={() => retry.mutate()}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={retry.isPending}
+              onClick={() => retry.mutate()}
+            >
               {retry.isPending ? 'Retrying…' : 'Retry extraction'}
             </Button>
           )}
           {previousExtracted && (
             <Link href={href(previousExtracted.number)} className={linkClass}>
-              View v{previousExtracted.number}, the last extracted version
+              View version {previousExtracted.number}, the last extracted version
             </Link>
           )}
         </div>
@@ -72,10 +98,13 @@ export function VersionBanner({ doc, version }: { doc: DocumentDetailDto; versio
   if (version.status === 'queued' || version.status === 'extracting') {
     const what =
       version.status === 'queued'
-        ? `v${version.number} is waiting for an extraction worker.`
-        : `Reading v${version.number} and matching each value to a quote in its text.`;
+        ? `Version ${version.number} is waiting for an extraction worker.`
+        : `Reading version ${version.number} and matching each value to a quote in its text.`;
     return (
-      <Banner tone="warn" title={version.status === 'queued' ? 'Queued for extraction' : 'Extracting values'}>
+      <Banner
+        tone="warn"
+        title={version.status === 'queued' ? 'Queued for extraction' : 'Extracting values'}
+      >
         <p>
           {what} This page updates on its own.
           {previousExtracted && (
@@ -83,7 +112,7 @@ export function VersionBanner({ doc, version }: { doc: DocumentDetailDto; versio
               {' '}
               Meanwhile you can{' '}
               <Link href={href(previousExtracted.number)} className={linkClass}>
-                view the reviewed values of v{previousExtracted.number}
+                view the reviewed values of version {previousExtracted.number}
               </Link>
               .
             </>
@@ -95,10 +124,10 @@ export function VersionBanner({ doc, version }: { doc: DocumentDetailDto; versio
 
   if (!isCurrent) {
     return (
-      <Banner tone="info" title={`Viewing v${version.number}, an earlier version`}>
+      <Banner tone="info" title={`Viewing version ${version.number}, an earlier version`}>
         It is read-only: its text and reviews are shown as they were.{' '}
         <Link href={href(current.number)} className={linkClass}>
-          Go to the current version (v{current.number})
+          Go to version {current.number}, the current one
         </Link>
       </Banner>
     );

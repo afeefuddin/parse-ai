@@ -66,8 +66,11 @@ export function isMoney(value: unknown): value is Money {
 export function formatMoney(money: Money): string {
   const decimals = money.amount.split('.')[1]?.length ?? 0;
   try {
-    const currencyDigits = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: money.currency })
-      .resolvedOptions().maximumFractionDigits ?? 2;
+    const currencyDigits =
+      new Intl.NumberFormat(LOCALE, {
+        style: 'currency',
+        currency: money.currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2;
     // Never round an audited amount: show every decimal the document had.
     return new Intl.NumberFormat(LOCALE, {
       style: 'currency',
@@ -100,14 +103,17 @@ export function formatNumber(value: number): string {
 export function formatNormalized(type: FieldType, value: NormalizedValue | null): string | null {
   if (value === null) return null;
   if (isMoney(value)) return formatMoney(value);
-  if (typeof value === 'number') return type === 'percent' ? formatPercent(value) : formatNumber(value);
+  if (typeof value === 'number')
+    return type === 'percent' ? formatPercent(value) : formatNumber(value);
   return type === 'date' ? formatDate(value) : value;
 }
 
 /** What the reviewer currently signs off on: the correction if any, else the LLM value. */
 export function effectiveDisplay(value: ValueDto): string | null {
   if (!value.effectiveValue) return null;
-  return formatNormalized(value.fieldType, value.effectiveValue.normalized) ?? value.effectiveValue.raw;
+  return (
+    formatNormalized(value.fieldType, value.effectiveValue.normalized) ?? value.effectiveValue.raw
+  );
 }
 
 /** The LLM's own output, untouched by reviews. */
@@ -152,7 +158,11 @@ export function groupValues(values: readonly ValueDto[]): ValueSection[] {
     .map(({ v }) => v);
   const sections: ValueSection[] = [
     { key: 'needs_review', title: 'Needs review', values: needsReview },
-    { key: 'carried_over', title: 'Carried over', values: values.filter((v) => v.state === 'carried_over') },
+    {
+      key: 'carried_over',
+      title: 'Carried over',
+      values: values.filter((v) => v.state === 'carried_over'),
+    },
     {
       key: 'reviewed',
       title: 'Reviewed',
@@ -168,22 +178,12 @@ export function orderValues(values: readonly ValueDto[]): ValueDto[] {
 
 // ---------- Summaries ----------
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** The one line a reviewer reads first, e.g. "2 values need review, 1 missing · 3 carried over". */
-export function attentionSummary(progress: Progress, pendingGaps = 0): string {
-  if (progress.total === 0) return 'No values extracted yet';
-  const parts: string[] = [];
-  if (progress.pending > 0) {
-    const missing = pendingGaps > 0 ? `, ${pendingGaps} missing` : '';
-    parts.push(`${plural(progress.pending, 'value needs', 'values need')} review${missing}`);
-  } else {
-    parts.push(progress.total === 1 ? 'The only value is reviewed' : `All ${progress.total} values reviewed`);
-  }
-  if (progress.carried_over > 0) parts.push(`${progress.carried_over} carried over`);
-  return parts.join(' · ');
+/** "2 of 5 reviewed · 3 need review": carried-over reviews count as reviewed. */
+export function reviewedSummary(progress: Progress): string {
+  const reviewed = progress.total - progress.pending;
+  return progress.pending > 0
+    ? `${reviewed} of ${progress.total} reviewed · ${needsReviewLabel(progress.pending)}`
+    : `All ${progress.total} reviewed`;
 }
 
 export function needsReviewLabel(pending: number): string {
@@ -211,7 +211,9 @@ export function splitHighlights(text: string, ranges: readonly HighlightRange[])
   const valid = ranges
     .map((r) => ({ id: r.id, start: Math.max(0, r.start), end: Math.min(text.length, r.end) }))
     .filter((r) => Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start);
-  const edges = [...new Set([0, text.length, ...valid.flatMap((r) => [r.start, r.end])])].sort((a, b) => a - b);
+  const edges = [...new Set([0, text.length, ...valid.flatMap((r) => [r.start, r.end])])].sort(
+    (a, b) => a - b,
+  );
   const segments: TextSegment[] = [];
   for (let i = 0; i < edges.length - 1; i++) {
     const start = edges[i]!;

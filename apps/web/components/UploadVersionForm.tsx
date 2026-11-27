@@ -1,19 +1,27 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../lib/api';
 import { useUploadVersion } from '../lib/queries';
 import { useAnnounce } from './Announcer';
 import { Button, inputClass, labelClass } from './ui';
 
-export function UploadVersionForm({ documentId, onDone }: { documentId: string; onDone: () => void }) {
+export function UploadVersionForm({
+  documentId,
+  onDone,
+}: {
+  documentId: string;
+  onDone: () => void;
+}) {
   const id = useId();
   const router = useRouter();
   const announce = useAnnounce();
   const upload = useUploadVersion(documentId);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+
+  useEffect(() => fileRef.current?.focus(), []);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,12 +44,18 @@ export function UploadVersionForm({ documentId, onDone }: { documentId: string; 
   const message = fileError ?? (upload.isError ? errorMessage(upload.error) : null);
 
   return (
-    <form onSubmit={submit} aria-label="Upload new version" className="mt-4 border border-rule bg-sheet p-4" noValidate>
+    <form
+      onSubmit={submit}
+      aria-label="Upload new version"
+      className="mt-3 border border-rule bg-sheet p-4"
+      noValidate
+    >
       <label htmlFor={`${id}-file`} className={labelClass}>
         New version (PDF)
       </label>
       <p className="mt-0.5 text-[13px] text-graphite">
-        Values whose quote and value are unchanged keep their review; everything else comes back for review.
+        Values whose quote and value are unchanged keep their review; everything else comes back for
+        review.
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
@@ -58,7 +72,7 @@ export function UploadVersionForm({ documentId, onDone }: { documentId: string; 
         <Button type="submit" variant="primary" size="sm" disabled={upload.isPending}>
           {upload.isPending ? 'Uploading…' : 'Upload version'}
         </Button>
-        <Button variant="quiet" size="sm" onClick={onDone}>
+        <Button variant="quiet" size="sm" disabled={upload.isPending} onClick={onDone}>
           Cancel
         </Button>
       </div>

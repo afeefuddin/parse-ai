@@ -1,7 +1,7 @@
 'use client';
 
 import { DOCUMENT_TYPES, type DocumentType } from '@parse/contracts';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../lib/api';
 import { DOCUMENT_TYPE_LABELS } from '../lib/format';
 import { useCreateDocument } from '../lib/queries';
@@ -13,6 +13,7 @@ export function UploadDocumentForm({ onDone }: { onDone: () => void }) {
   const create = useCreateDocument();
   const announce = useAnnounce();
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => fileRef.current?.focus(), []);
   const [type, setType] = useState<DocumentType>('invoice');
   const [title, setTitle] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function UploadDocumentForm({ onDone }: { onDone: () => void }) {
         <Button type="submit" variant="primary" disabled={create.isPending}>
           {create.isPending ? 'Uploading…' : 'Upload'}
         </Button>
-        <Button variant="quiet" onClick={onDone}>
+        <Button variant="quiet" disabled={create.isPending} onClick={onDone}>
           Cancel
         </Button>
       </div>

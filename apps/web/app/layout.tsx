@@ -40,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </nav>
             </div>
           </header>
-          <main id="main" className="mx-auto max-w-[96rem] px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+          <main id="main" className="mx-auto max-w-[96rem] px-4 pt-6 sm:px-6 sm:pt-8">
             {children}
           </main>
         </Providers>

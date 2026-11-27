@@ -48,6 +48,7 @@ export function CorrectForm({
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     if (!value.trim()) {
       setMissing(true);
       inputRef.current?.focus();
@@ -64,11 +65,12 @@ export function CorrectForm({
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
-          onCancel();
+          // The save can't be withdrawn once sent; closing now would hide its result.
+          if (!pending) onCancel();
         }
       }}
       aria-label={`${isGap ? 'Enter value for' : 'Correct'} ${fieldLabel}`}
-      className="mt-4 border-t border-rule pt-4"
+      className="mt-3 border-t border-rule pt-3"
       noValidate
     >
       <label htmlFor={`${id}-value`} className={labelClass}>
@@ -80,6 +82,7 @@ export function CorrectForm({
         value={value}
         maxLength={2000}
         required
+        readOnly={pending}
         autoComplete="off"
         onChange={(e) => {
           setValue(e.target.value);
@@ -105,6 +108,7 @@ export function CorrectForm({
         value={note}
         maxLength={2000}
         rows={2}
+        readOnly={pending}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Why the extracted value was wrong"
         className={`${inputClass} mt-1 resize-y`}
@@ -113,7 +117,7 @@ export function CorrectForm({
         <Button type="submit" variant="primary" size="sm" disabled={pending}>
           {pending ? 'Saving…' : 'Save correction'}
         </Button>
-        <Button variant="quiet" size="sm" onClick={onCancel}>
+        <Button variant="quiet" size="sm" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
       </div>
