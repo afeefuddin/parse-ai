@@ -30,6 +30,11 @@ export function ReviewWorkbench({
   const ordered = useMemo(() => sections.flatMap((s) => s.values), [sections]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
+  const [reveal, setReveal] = useState(0);
+  const showSource = useCallback((id: string) => {
+    setSelectedId(id);
+    setReveal((n) => n + 1);
+  }, []);
 
   const selected = ordered.some((v) => v.id === selectedId) ? selectedId : (ordered[0]?.id ?? null);
   const activeId = selected;
@@ -143,7 +148,7 @@ export function ReviewWorkbench({
                   {section.values.length}
                 </span>
               </h3>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {section.values.map((value) => (
                   <ValueCard
                     key={value.id}
@@ -152,6 +157,7 @@ export function ReviewWorkbench({
                     reviewable={version.reviewable}
                     selected={value.id === selected}
                     onSelect={setSelectedId}
+                    onShowSource={showSource}
                     onReviewed={onReviewed}
                   />
                 ))}
@@ -165,6 +171,7 @@ export function ReviewWorkbench({
           text={version.parsedText}
           values={version.values}
           activeId={activeId}
+          reveal={reveal}
           versionNumber={version.number}
         />
       </div>

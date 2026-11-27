@@ -16,19 +16,13 @@ import { ValueStateBadge } from './StatusBadge';
 import { CorrectForm } from './CorrectForm';
 import { Button, cx, isEditable } from './ui';
 
-const STATE_RULE: Record<ValueDto['state'], string> = {
-  pending: 'border-l-pending',
-  approved: 'border-l-approved',
-  corrected: 'border-l-corrected',
-  carried_over: 'border-l-carried border-dashed',
-};
-
 export interface ValueCardProps {
   value: ValueDto;
   documentId: string;
   reviewable: boolean;
   selected: boolean;
   onSelect: (id: string) => void;
+  onShowSource: (id: string) => void;
   onReviewed: (value: ValueDto, response: ReviewResponseDto, request: ReviewRequest) => void;
 }
 
@@ -38,6 +32,7 @@ export function ValueCard({
   reviewable,
   selected,
   onSelect,
+  onShowSource,
   onReviewed,
 }: ValueCardProps) {
   const review = useReview(documentId);
@@ -113,14 +108,17 @@ export function ValueCard({
       onClick={() => onSelect(value.id)}
       onKeyDown={onKeyDown}
       className={cx(
-        'relative scroll-mt-2 border border-l-4 border-rule bg-sheet px-3 py-2.5 transition-shadow duration-150 sm:px-4',
-        pending && missing ? 'hatch-gap border-l-gap' : STATE_RULE[value.state],
-        selected && 'shadow-[0_0_0_1px_var(--color-ink)]',
+        'relative cursor-pointer scroll-mt-2 overflow-hidden rounded-lg border bg-sheet px-4 py-3 transition-[border-color,box-shadow] duration-150',
+        pending && missing && 'hatch-gap',
+        // Selection wears the same yellow as the quote highlighted in the document text.
+        selected
+          ? 'border-ink/60 shadow-[0_1px_2px_rgb(23_32_42/0.06),0_6px_16px_-8px_rgb(23_32_42/0.25)] before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-highlight'
+          : 'border-rule hover:border-rule-strong',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-2">
-          <h4 id={labelId} className="text-sm leading-tight font-semibold">
+          <h4 id={labelId} className="text-[13px] leading-tight font-semibold text-graphite">
             {label}
           </h4>
           <span className="text-xs text-graphite">{FIELD_TYPE_LABELS[value.fieldType]}</span>
@@ -132,14 +130,12 @@ export function ValueCard({
       <ChangeNotes value={value} />
 
       {value.evidence && (
-        <blockquote className="mt-2 border-l-2 border-highlight pl-3 text-[13px] leading-relaxed text-graphite">
-          {corrected ? (
-            <span className="mr-1.5 font-sans text-xs font-medium">Extraction quote:</span>
-          ) : (
-            <span className="sr-only">Source quote: </span>
-          )}
-          <span className="font-mono text-ink/85">“{value.evidence.quote}”</span>
-        </blockquote>
+        <SourcePill
+          quote={value.evidence.quote}
+          label={corrected ? 'Extraction source' : 'Source'}
+          selected={selected}
+          onClick={() => onShowSource(value.id)}
+        />
       )}
 
       {approveError && (
@@ -162,7 +158,7 @@ export function ValueCard({
           onCancel={cancelCorrect}
         />
       ) : (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {showActions || (pending && !reviewable) ? (
             <>
               {value.state !== 'approved' && (
@@ -213,6 +209,50 @@ export function ValueCard({
   );
 }
 
+/** The quote as a highlighter-yellow pill; clicking it scrolls the document text to that exact passage. */
+function SourcePill({
+  quote,
+  label,
+  selected,
+  onClick,
+}: {
+  quote: string;
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={quote}
+      aria-label={`${label}: “${quote}”. Show in document text`}
+      className={cx(
+        'mt-2.5 flex max-w-full cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-left text-[13px] transition-colors duration-150',
+        selected
+          ? 'border-[#e3bf3c] bg-highlight text-ink'
+          : 'border-[#efd986] bg-highlight-faint text-ink/80 hover:border-[#e3bf3c] hover:bg-highlight hover:text-ink',
+      )}
+    >
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sheet px-2 py-0.5 text-xs font-semibold text-ink">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M4 1.75h5.5L13 5.25v9H4z" strokeLinejoin="round" />
+          <path d="M6.5 8.5h4M6.5 11h4" strokeLinecap="round" />
+        </svg>
+        {label}
+      </span>
+      <span className="min-w-0 truncate">{quote}</span>
+    </button>
+  );
+}
+
 function ValueBody({
   value,
   missing,
@@ -244,7 +284,7 @@ function ValueBody({
     return (
       <div className="mt-1">
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-lg font-semibold tracking-tight text-corrected">
+          <span className="text-xl font-semibold tracking-tight text-corrected">
             <span className="sr-only">Reviewed value: </span>
             {effective}
           </span>
@@ -259,7 +299,7 @@ function ValueBody({
       </div>
     );
   }
-  return <p className="mt-1 text-lg font-semibold tracking-tight break-words">{effective}</p>;
+  return <p className="mt-1 text-xl font-semibold tracking-tight break-words">{effective}</p>;
 }
 
 function ChangeNotes({ value }: { value: ValueDto }) {

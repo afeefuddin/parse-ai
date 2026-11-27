@@ -47,6 +47,14 @@
     font-feature-settings: 'tnum' 1;
     -webkit-font-smoothing: antialiased;
   }
+  /* Tailwind 4 resets buttons to the default cursor; anything clickable should say so. */
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  input[type='file'] {
+    cursor: pointer;
+  }
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
