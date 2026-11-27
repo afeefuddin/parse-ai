@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage } from '../lib/api';
 import { useUploadVersion } from '../lib/queries';
 import { useAnnounce } from './Announcer';
+import { Dialog } from './Dialog';
 import { Button, inputClass, labelClass } from './ui';
 
 export function UploadVersionForm({
@@ -44,43 +45,43 @@ export function UploadVersionForm({
   const message = fileError ?? (upload.isError ? errorMessage(upload.error) : null);
 
   return (
-    <form
-      onSubmit={submit}
-      aria-label="Upload new version"
-      className="mt-3 border border-rule bg-sheet p-4"
-      noValidate
+    <Dialog
+      title="Upload a new version"
+      description="Values whose quote and value are unchanged keep their review. Everything else comes back for review."
+      busy={upload.isPending}
+      onClose={onDone}
     >
-      <label htmlFor={`${id}-file`} className={labelClass}>
-        New version (PDF)
-      </label>
-      <p className="mt-0.5 text-[13px] text-graphite">
-        Values whose quote and value are unchanged keep their review; everything else comes back for
-        review.
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
-          ref={fileRef}
-          id={`${id}-file`}
-          type="file"
-          accept="application/pdf,.pdf"
-          required
-          onChange={() => setFileError(null)}
-          aria-invalid={message ? true : undefined}
-          aria-describedby={message ? `${id}-error` : undefined}
-          className={`${inputClass} max-w-sm file:mr-3 file:border-0 file:bg-desk file:px-2 file:py-0.5 file:text-sm`}
-        />
-        <Button type="submit" variant="primary" size="sm" disabled={upload.isPending}>
-          {upload.isPending ? 'Uploading…' : 'Upload version'}
-        </Button>
-        <Button variant="quiet" size="sm" disabled={upload.isPending} onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-      {message && (
-        <p id={`${id}-error`} role="alert" className="mt-2 text-[13px] font-medium text-gap">
-          {message}
-        </p>
-      )}
-    </form>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <div>
+          <label htmlFor={`${id}-file`} className={labelClass}>
+            PDF file
+          </label>
+          <input
+            ref={fileRef}
+            id={`${id}-file`}
+            type="file"
+            accept="application/pdf,.pdf"
+            required
+            onChange={() => setFileError(null)}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? `${id}-error` : undefined}
+            className={`${inputClass} mt-1 file:mr-3 file:rounded file:border-0 file:bg-desk file:px-2 file:py-0.5 file:text-sm file:text-ink`}
+          />
+          {message && (
+            <p id={`${id}-error`} role="alert" className="mt-1 text-[13px] font-medium text-gap">
+              {message}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <Button variant="quiet" disabled={upload.isPending} onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={upload.isPending}>
+            {upload.isPending ? 'Uploading…' : 'Upload version'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

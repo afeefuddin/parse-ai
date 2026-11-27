@@ -89,6 +89,14 @@
     text-underline-offset: 3px;
   }
 
+  /* Dialogs rise slightly into place; the backdrop fades with them. */
+  .dialog-panel[open] {
+    animation: dialog-in 180ms var(--ease-out-quart);
+  }
+  .dialog-panel[open]::backdrop {
+    animation: backdrop-in 180ms ease-out;
+  }
+
   .pulse-dot {
     animation: pulse-dot 1.6s ease-in-out infinite;
   }
@@ -97,6 +105,19 @@
 @keyframes highlighter-sweep {
   from {
     background-size: 0% 100%;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
   }
 }
 

@@ -110,11 +110,9 @@ function DocumentHeader({ doc, version }: { doc: DocumentDetailDto; version: Ver
             )}
           </p>
         </div>
-        {!uploading && (
-          <Button ref={uploadButton} size="sm" onClick={() => setUploading(true)}>
-            Upload new version
-          </Button>
-        )}
+        <Button ref={uploadButton} size="sm" onClick={() => setUploading(true)}>
+          Upload new version
+        </Button>
       </div>
       {uploading && <UploadVersionForm documentId={doc.id} onDone={closeUpload} />}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

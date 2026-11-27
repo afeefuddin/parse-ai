@@ -62,11 +62,9 @@ export function DocumentList() {
             <p className="mt-1 text-sm text-graphite">{listSummary(documents.data)}</p>
           )}
         </div>
-        {!uploading && (
-          <Button ref={uploadButton} variant="primary" onClick={() => setUploading(true)}>
-            Upload document
-          </Button>
-        )}
+        <Button ref={uploadButton} variant="primary" onClick={() => setUploading(true)}>
+          Upload document
+        </Button>
       </div>
 
       {uploading && <UploadDocumentForm onDone={closeUpload} />}
@@ -87,11 +85,9 @@ export function DocumentList() {
           <p className="mt-1 text-sm text-graphite">
             Upload a PDF invoice, lease or market report to start reviewing.
           </p>
-          {!uploading && (
-            <Button className="mt-4" variant="primary" onClick={() => setUploading(true)}>
-              Upload document
-            </Button>
-          )}
+          <Button className="mt-4" variant="primary" onClick={() => setUploading(true)}>
+            Upload document
+          </Button>
         </div>
       ) : (
         <DocumentTable documents={documents.data} />
