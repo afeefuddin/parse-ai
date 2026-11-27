@@ -21,6 +21,7 @@ function review(overrides: Partial<ReviewRow> = {}): ReviewRow {
     note: null,
     origin: 'manual',
     createdAt: t(1),
+    seq: 1,
     carriedFrom: null,
     ...overrides,
   };
@@ -63,14 +64,15 @@ describe('latestReview', () => {
     expect(latestReview([])).toBeNull();
   });
 
-  it('picks the newest by createdAt regardless of array order', () => {
-    const newer = review({ id: 'a', createdAt: t(5) });
-    expect(latestReview([newer, review({ id: 'b', createdAt: t(2) })])).toBe(newer);
+  it('picks the last inserted (highest seq) regardless of array order', () => {
+    const newer = review({ id: 'a', seq: 5 });
+    expect(latestReview([newer, review({ id: 'b', seq: 2 })])).toBe(newer);
   });
 
-  it('breaks createdAt ties by the greater id', () => {
-    const winner = review({ id: 'b', createdAt: t(3) });
-    expect(latestReview([winner, review({ id: 'a', createdAt: t(3) })])).toBe(winner);
+  it('ignores createdAt: a later insert wins even with an earlier timestamp', () => {
+    // now() is the transaction start, so a review committed second can carry the older timestamp.
+    const winner = review({ id: 'a', seq: 2, createdAt: t(1) });
+    expect(latestReview([review({ id: 'b', seq: 1, createdAt: t(9) }), winner])).toBe(winner);
   });
 });
 
@@ -85,16 +87,16 @@ describe('valueState', () => {
 
   it('follows the latest manual action', () => {
     const reviews = [
-      review({ id: 'a', action: 'approved', createdAt: t(1) }),
-      review({ id: 'b', action: 'corrected', createdAt: t(2) }),
+      review({ id: 'a', action: 'approved', seq: 1 }),
+      review({ id: 'b', action: 'corrected', seq: 2 }),
     ];
     expect(valueState(reviews)).toBe('corrected');
   });
 
   it('a manual review after a carried-over one takes precedence', () => {
     const reviews = [
-      review({ id: 'a', origin: 'carried_over', createdAt: t(1) }),
-      review({ id: 'b', action: 'approved', createdAt: t(2) }),
+      review({ id: 'a', origin: 'carried_over', seq: 1 }),
+      review({ id: 'b', action: 'approved', seq: 2 }),
     ];
     expect(valueState(reviews)).toBe('approved');
   });
@@ -121,8 +123,9 @@ describe('toValueDto', () => {
             correctedRaw: '$5,300.00',
             correctedNormalized: { amount: '5300.00', currency: 'USD' },
             createdAt: t(2),
+            seq: 2,
           }),
-          review({ id: 'a', createdAt: t(1) }),
+          review({ id: 'a', seq: 1 }),
         ],
       }),
     );

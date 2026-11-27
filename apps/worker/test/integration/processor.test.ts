@@ -188,7 +188,8 @@ describe('processVersion: claims and duplicates', () => {
   it('ignores versions that are not queued (superseded, failed, extracting)', async () => {
     const extraction = fakeExtraction();
     for (const status of ['superseded', 'failed', 'extracting'] as const) {
-      const { versionId } = await seedVersion(prisma, { status });
+      const leaseExpiresAt = status === 'extracting' ? new Date(Date.now() + 60_000) : null;
+      const { versionId } = await seedVersion(prisma, { status, leaseExpiresAt });
       expect((await processVersion(versionId, processorDeps(prisma, s3, extraction))).outcome).toBe('skipped');
     }
     expect(extraction.calls.extractDocument).toBe(0);
@@ -213,7 +214,7 @@ describe('processVersion: losing the claim mid-extraction', () => {
 
     const processing = processVersion(versionId, processorDeps(prisma, s3, extraction));
     await started.promise;
-    await prisma.documentVersion.update({ where: { id: versionId }, data: { status: 'superseded' } });
+    await prisma.documentVersion.update({ where: { id: versionId }, data: { status: 'superseded', leaseExpiresAt: null } });
     release.resolve();
     const result = await processing;
 
@@ -322,7 +323,7 @@ describe('processVersion: re-extraction carry-over', () => {
     const byField = new Map(values.map((v) => [v.field, v]));
     // invoice_number: approved; vendor_name: approved then corrected (latest wins); due_date: approved.
     await prisma.review.create({ data: { valueId: byField.get('invoice_number')!.id, action: 'approved' } });
-    await prisma.review.create({ data: { valueId: byField.get('vendor_name')!.id, action: 'approved', createdAt: new Date(Date.now() - 60_000) } });
+    await prisma.review.create({ data: { valueId: byField.get('vendor_name')!.id, action: 'approved' } });
     const correction = await prisma.review.create({
       data: {
         valueId: byField.get('vendor_name')!.id,
@@ -398,7 +399,7 @@ describe('processVersion: re-extraction carry-over', () => {
     // What the API does on a new upload: create v3 and supersede in-flight older versions in one transaction.
     const v3 = await prisma.$transaction(async (tx) => {
       const created = await seedVersion(tx as unknown as PrismaClient, { documentId: v1.documentId, number: 3, storageKey: invoiceKey });
-      await tx.documentVersion.update({ where: { id: v2.versionId }, data: { status: 'superseded', supersededById: created.versionId } });
+      await tx.documentVersion.update({ where: { id: v2.versionId }, data: { status: 'superseded', supersededById: created.versionId, leaseExpiresAt: null } });
       return created;
     });
     release.resolve();

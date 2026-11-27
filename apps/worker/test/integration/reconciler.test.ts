@@ -35,6 +35,14 @@ async function jobIds(): Promise<string[]> {
   return jobs.map((j) => j.id ?? '').sort();
 }
 
+describe('schema guards', () => {
+  it('rejects an extracting version without a lease, which the reconciler could never see', async () => {
+    await expect(seedVersion(prisma, { status: 'extracting', attempts: 1, leaseExpiresAt: null })).rejects.toThrow(
+      /document_versions_lease_check/,
+    );
+  });
+});
+
 describe('reconcile: expired leases', () => {
   it('returns an extracting version with an expired lease to queued, abandons its run and enqueues the next attempt', async () => {
     const { versionId } = await seedVersion(prisma, { status: 'extracting', attempts: 1, leaseExpiresAt: past() });
@@ -110,7 +118,7 @@ describe('reconcile: rebuilding Redis from Postgres', () => {
 
   it('never enqueues superseded, failed or extracted versions', async () => {
     for (const status of ['superseded', 'failed', 'extracted'] as const) {
-      await seedVersion(prisma, { status, attempts: 1, leaseExpiresAt: past() });
+      await seedVersion(prisma, { status, attempts: 1 });
     }
 
     const summary = await reconcile(deps);

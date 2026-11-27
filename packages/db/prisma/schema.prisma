@@ -97,7 +97,6 @@ model DocumentVersion {
   values ExtractedValue[]
 
   @@unique([documentId, number])
-  @@index([status, enqueuedAt])
   @@index([status, leaseExpiresAt])
   @@map("document_versions")
 }
@@ -166,7 +165,10 @@ model Review {
   carriedFrom         Review?        @relation("Carry", fields: [carriedFromReviewId], references: [id])
   carriedTo           Review[]       @relation("Carry")
   createdAt           DateTime       @default(now())
+  /// Insertion order. "Latest review wins" orders by this, never by createdAt: now() is the transaction
+  /// start (which can precede the document lock) and millisecond timestamps tie.
+  seq                 Int            @default(autoincrement())
 
-  @@index([valueId, createdAt])
+  @@index([valueId, seq])
   @@map("reviews")
 }

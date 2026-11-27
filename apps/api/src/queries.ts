@@ -33,7 +33,7 @@ const versionSummarySelect = {
 
 const progressValuesSelect = {
   isGap: true,
-  reviews: { select: { id: true, createdAt: true, action: true, origin: true } },
+  reviews: { select: { id: true, seq: true, action: true, origin: true } },
 } satisfies Prisma.ExtractedValueSelect;
 
 /** The current version is the highest-numbered one; every document has at least version 1. */

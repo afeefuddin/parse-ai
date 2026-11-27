@@ -92,7 +92,13 @@ Review.carriedFrom           → the review it was copied from
 
 - **A version is the unit of extraction.** It holds its status (`queued · extracting · extracted · failed · superseded`), its S3 key and sha256, **its own parsed text**, and the claim fields `attempts`, `leaseExpiresAt` and `attemptsAtLastRetry`. Review and highlighting for version N always use version N's text, even after N+1 exists.
 - **`ExtractedValue` is the LLM's output and is never changed.** `@@unique([versionId, field])` guarantees, at the database level, that a version never gets a field twice. A gap is a row with `isGap = true`, a null value and a `gapReason`.
-- **Corrections are stored beside the LLM value, not over it.** `Review` rows are append-only: `approved`, or `corrected` with the corrected value and an optional note. Their origin is `manual` or `carried_over`. The latest review wins. The effective value is the latest correction if there is one, otherwise the LLM value. So the original output, every review and every carry-over stay auditable, and reviewing again just adds a row.
+- **Corrections are stored beside the LLM value, not over it.** `Review` rows are append-only: `approved`, or `corrected` with the corrected value and an optional note. Their origin is `manual` or `carried_over`. The latest review wins, ordered by a database sequence (`seq`) rather than a timestamp, so the API and the worker always pick the same one. The effective value is the latest correction if there is one, otherwise the LLM value. So the original output, every review and every carry-over stay auditable, and reviewing again just adds a row.
+- **The database enforces the invariants the code relies on**, through `CHECK` constraints:
+  - a version is `extracting` exactly when it holds a lease, so the reconciler can always see it;
+  - the retry baseline never exceeds the attempt count;
+  - a gap carries only a reason, and a value carries both forms plus evidence offsets;
+  - a correction carries its value and an approval carries none;
+  - a carried-over review always names its source.
 - **Each value has two forms:** `rawValue` exactly as written (`March 1, 2025`) and `normalizedValue` by field type (`2025-03-01`). Money is `{ amount: "5230.29", currency: "USD" }`, a decimal string so floats are never involved. Numbers and percents are plain numbers.
 - **Progress buckets don't overlap:** `pending` (not yet reviewed, including unreviewed gaps), `approved`, `corrected` and `carried_over`. Gaps are also counted separately.
 
@@ -193,7 +199,7 @@ pnpm --filter @parse/extraction test:live   # optional: the configured real LLM 
 
 ## Scaling to 10,000 documents
 
-- **Reconciler:** re-enqueue only `queued` versions with an old `enqueuedAt`, in batches. The `(status, enqueuedAt)` and `(status, leaseExpiresAt)` indexes are already in place.
+- **Reconciler:** re-enqueue only `queued` versions with an old `enqueuedAt`, in batches. This needs an index on `(status, enqueuedAt)`; only `(status, leaseExpiresAt)` exists today, because nothing filters on `enqueuedAt` yet.
 - **Document list:** paginate it, and compute progress with one `GROUP BY` (or a counter on the version) instead of loading every value.
 - **LLM throughput and cost:**
   - a per-provider rate limiter in BullMQ;

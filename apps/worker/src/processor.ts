@@ -317,7 +317,7 @@ async function commit(
               normalizedValue: true,
               evidenceQuote: true,
               gapReason: true,
-              reviews: { orderBy: { createdAt: 'desc' }, take: 1 },
+              reviews: { orderBy: { seq: 'desc' }, take: 1 },
             },
           },
         },

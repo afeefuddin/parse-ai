@@ -19,7 +19,8 @@ import {
 
 interface Ordered {
   id: string;
-  createdAt: Date;
+  /** Database insertion order; unique, so there are no ties. */
+  seq: number;
 }
 
 export interface ReviewStateRow extends Ordered {
@@ -31,6 +32,7 @@ export interface ReviewRow extends ReviewStateRow {
   correctedRaw: string | null;
   correctedNormalized: unknown;
   note: string | null;
+  createdAt: Date;
   carriedFrom: { value: { version: { number: number } } } | null;
 }
 
@@ -79,10 +81,9 @@ export interface VersionDetailRow extends VersionSummaryRow {
   values: ValueRow[];
 }
 
-const compareOrdered = (a: Ordered, b: Ordered) =>
-  a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const compareOrdered = (a: Ordered, b: Ordered) => a.seq - b.seq;
 
-/** Reviews are append-only; the newest (createdAt, then id) wins. */
+/** Reviews are append-only; the last one inserted wins. */
 export function latestReview<T extends Ordered>(reviews: readonly T[]): T | null {
   let latest: T | null = null;
   for (const r of reviews) if (!latest || compareOrdered(r, latest) > 0) latest = r;
