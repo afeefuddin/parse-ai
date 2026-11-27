@@ -1,0 +1,38 @@
+{
+  "name": "@parse/extraction",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.110",
+    "@ai-sdk/openai": "4.0.125",
+    "@ai-sdk/openai-compatible": "3.0.96",
+    "@parse/contracts": "workspace:*",
+    "ai": "7.0.183",
+    "unpdf": "2.2.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@parse/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.15.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

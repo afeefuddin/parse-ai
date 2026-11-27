@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+
+/*
+ * Auditor's workbench. Neutral, cool paper and blue-black ink carry everything structural;
+ * colour is reserved for review state so it always means something.
+ */
+@theme {
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-desk: #eef1f0;
+  --color-sheet: #ffffff;
+  --color-ink: #17202a;
+  --color-graphite: #525c66;
+  --color-rule: #d3d9d7;
+  --color-rule-strong: #788280; /* 3:1+ on sheet and desk: input borders must be visible */
+
+  /* Review state: text colour / tint. Each pair is at least 4.5:1. */
+  --color-pending: #8a4f00;
+  --color-pending-tint: #fbf0d9;
+  --color-approved: #24603f;
+  --color-approved-tint: #e2efe6;
+  --color-corrected: #2440a0;
+  --color-corrected-tint: #e5eafa;
+  --color-carried: #3f5f6b;
+  --color-carried-tint: #e3ecef;
+  --color-gap: #a1261b;
+  --color-gap-tint: #fae8e5;
+  --color-superseded: #5f6670;
+  --color-superseded-tint: #eceef0;
+
+  /* Highlighter on the source document. */
+  --color-highlight: #ffe27a;
+  --color-highlight-faint: #fff4c7;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background-color: var(--color-desk);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'tnum' 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Gaps get a hatched ground so "missing" reads even without colour. */
+  .hatch-gap {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-gap-tint) 0 6px,
+      color-mix(in srgb, var(--color-gap-tint) 55%, white) 6px 12px
+    );
+  }
+
+  /* The active quote is swept in like a highlighter pen across the line. */
+  .evidence-active {
+    background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    color: var(--color-ink);
+    animation: highlighter-sweep 420ms var(--ease-out-quart);
+  }
+
+  .evidence-passive {
+    text-decoration-line: underline;
+    text-decoration-color: var(--color-rule-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  .pulse-dot {
+    animation: pulse-dot 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes highlighter-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

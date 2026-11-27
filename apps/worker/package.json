@@ -1,0 +1,32 @@
+{
+  "name": "@parse/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --config vitest.integration.config.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1178.0",
+    "@parse/contracts": "workspace:*",
+    "@parse/db": "workspace:*",
+    "@parse/extraction": "workspace:*",
+    "bullmq": "6.7.10",
+    "ioredis": "5.11.1",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@parse/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "10.15.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

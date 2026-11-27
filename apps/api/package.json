@@ -1,0 +1,40 @@
+{
+  "name": "@parse/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --config vitest.integration.config.ts --passWithNoTests",
+    "seed": "node dist/seed.js",
+    "seed:dev": "tsx src/seed.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1178.0",
+    "@parse/contracts": "workspace:*",
+    "@parse/db": "workspace:*",
+    "@parse/extraction": "workspace:*",
+    "bullmq": "6.7.10",
+    "express": "5.3.0",
+    "ioredis": "5.11.1",
+    "multer": "2.5.0",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@parse/config": "workspace:*",
+    "@types/express": "5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "22.20.7",
+    "@types/supertest": "^7.2.1",
+    "eslint": "10.15.0",
+    "supertest": "7.3.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

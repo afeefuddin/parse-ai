@@ -1,0 +1,172 @@
+// System of record. Redis/BullMQ only signals "work on this now"; all state lives here.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+enum VersionStatus {
+  queued
+  extracting
+  extracted
+  failed
+  superseded
+}
+
+enum RunOutcome {
+  running
+  succeeded
+  failed
+  abandoned // superseded or lost the claim before commit; wrote nothing
+}
+
+enum ChangeKind {
+  new
+  unchanged
+  changed
+}
+
+enum ReviewAction {
+  approved
+  corrected
+}
+
+enum ReviewOrigin {
+  manual
+  carried_over
+}
+
+model Document {
+  id        String       @id @default(uuid())
+  type      DocumentType
+  title     String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  versions  DocumentVersion[]
+
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id            String        @id @default(uuid())
+  documentId    String
+  document      Document      @relation(fields: [documentId], references: [id])
+  number        Int
+  status        VersionStatus @default(queued)
+  /// Object key of the PDF in S3/MinIO.
+  storageKey    String
+  sha256        String
+  byteSize      Int
+  /// Parsed text of THIS version (evidence is validated and highlighted against it).
+  parsedText    String?
+  failureReason String?
+  /// Number of claims made by workers (bounded by MAX_ATTEMPTS).
+  attempts      Int           @default(0)
+  /// Value of `attempts` when a user last hit Retry. Budget used = attempts - attemptsAtLastRetry.
+  /// (attempts itself never resets: it numbers ExtractionRun rows.)
+  attemptsAtLastRetry Int     @default(0)
+  /// While extracting: the claim expires at this time unless the worker heartbeats.
+  leaseExpiresAt DateTime?
+  /// Last time a job was pushed to Redis for this version (reconciler uses it).
+  enqueuedAt    DateTime?
+
+  supersededById String?          @unique
+  supersededBy   DocumentVersion? @relation("Supersede", fields: [supersededById], references: [id])
+  supersedes     DocumentVersion? @relation("Supersede")
+
+  /// Version this one was diffed against for carry-over (latest extracted older version at commit time).
+  baseVersionId String?
+  baseVersion   DocumentVersion?  @relation("Base", fields: [baseVersionId], references: [id])
+  derived       DocumentVersion[] @relation("Base")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  runs   ExtractionRun[]
+  values ExtractedValue[]
+
+  @@unique([documentId, number])
+  @@index([status, enqueuedAt])
+  @@index([status, leaseExpiresAt])
+  @@map("document_versions")
+}
+
+/// One row per extraction attempt — the debug log (prompt + raw LLM response).
+model ExtractionRun {
+  id          String          @id @default(uuid())
+  versionId   String
+  version     DocumentVersion @relation(fields: [versionId], references: [id])
+  attempt     Int
+  workerId    String
+  provider    String?
+  model       String?
+  prompt      Json?
+  rawResponse Json?
+  error       String?
+  outcome     RunOutcome      @default(running)
+  startedAt   DateTime        @default(now())
+  finishedAt  DateTime?
+  values      ExtractedValue[]
+
+  @@unique([versionId, attempt])
+  @@map("extraction_runs")
+}
+
+/// Immutable LLM output for one field of one version. Reviews never modify it.
+model ExtractedValue {
+  id              String          @id @default(uuid())
+  versionId       String
+  version         DocumentVersion @relation(fields: [versionId], references: [id])
+  runId           String
+  run             ExtractionRun   @relation(fields: [runId], references: [id])
+  field           String
+  fieldType       String
+  rawValue        String?
+  normalizedValue Json?
+  evidenceQuote   String?
+  evidenceStart   Int?
+  evidenceEnd     Int?
+  isGap           Boolean         @default(false)
+  gapReason       String?
+  changeKind      ChangeKind      @default(new)
+  /// Same field in the base version (for "what changed" in the UI).
+  previousValueId String?
+  previousValue   ExtractedValue?  @relation("Previous", fields: [previousValueId], references: [id])
+  nextValues      ExtractedValue[] @relation("Previous")
+  createdAt       DateTime        @default(now())
+  reviews         Review[]
+
+  /// Idempotency: one value per field per version, however many runs happen.
+  @@unique([versionId, field])
+  @@map("extracted_values")
+}
+
+/// Append-only. The latest review per value wins.
+model Review {
+  id                  String         @id @default(uuid())
+  valueId             String
+  value               ExtractedValue @relation(fields: [valueId], references: [id])
+  action              ReviewAction
+  correctedRaw        String?
+  correctedNormalized Json?
+  note                String?
+  origin              ReviewOrigin   @default(manual)
+  carriedFromReviewId String?
+  carriedFrom         Review?        @relation("Carry", fields: [carriedFromReviewId], references: [id])
+  carriedTo           Review[]       @relation("Carry")
+  createdAt           DateTime       @default(now())
+
+  @@index([valueId, createdAt])
+  @@map("reviews")
+}
