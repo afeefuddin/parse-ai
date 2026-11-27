@@ -75,7 +75,7 @@ export async function extractWithModel(input: {
     if (NoOutputGeneratedError.isInstance(err)) {
       throw new ExtractionError('invalid_response', `LLM returned no structured output: ${err.message}`, { prompt });
     }
-    throw new ExtractionError('llm_error', `LLM call failed: ${errorMessage(err)}`, { prompt });
+    throw new ExtractionError('llm_error', errorMessage(err), { prompt });
   }
 
   return {
