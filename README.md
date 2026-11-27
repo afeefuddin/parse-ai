@@ -10,6 +10,8 @@ Upload a PDF and parse.ai extracts typed fields from it with an LLM. Each value 
 - **Background extraction that can't get stuck.** Uploads return immediately. Extraction survives worker crashes, restarts and a full Redis flush, and always ends `extracted` or visibly `failed` with a Retry button.
 - **Works with any LLM provider.** Anthropic, OpenAI or any OpenAI-compatible endpoint, chosen through environment variables. Every run keeps its exact prompt and raw response for debugging.
 
+For how it's built and why (state ownership, the version lifecycle, concurrency control, failure recovery and carry-over), see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
 **Stack:** Turborepo + pnpm · Next.js 16 · Express 5 · Postgres + Prisma 7 · Redis + BullMQ · S3 (MinIO) · Vercel AI SDK · TypeScript throughout.
 
 ---
