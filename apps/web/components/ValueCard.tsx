@@ -14,7 +14,7 @@ import { useReview } from '../lib/queries';
 import { ReviewHistory } from './ReviewHistory';
 import { ValueStateBadge } from './StatusBadge';
 import { CorrectForm } from './CorrectForm';
-import { Button, cx, isEditable } from './ui';
+import { Button, cx } from './ui';
 
 export interface ValueCardProps {
   value: ValueDto;
@@ -46,7 +46,6 @@ export function ValueCard({
   const corrected = value.latestReview?.action === 'corrected';
   const missing = value.isGap && !corrected;
   const showActions = reviewable && (pending || changing);
-  // Shortcuts and buttons share these, so `a` can't overwrite a review the reviewer hasn't chosen to change.
   const canApprove = showActions && value.state !== 'approved' && !review.isPending && !correcting;
   const canCorrect = showActions && !review.isPending && !correcting;
   const approveLabel = value.isGap
@@ -80,18 +79,6 @@ export function ValueCard({
     requestAnimationFrame(() => correctButton.current?.focus());
   }
 
-  function onKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target))
-      return;
-    if (event.key === 'a' && canApprove) {
-      event.preventDefault();
-      send({ action: 'approve' });
-    } else if (event.key === 'c' && canCorrect) {
-      event.preventDefault();
-      startCorrect();
-    }
-  }
-
   const correctError =
     review.isError && review.variables?.body.action === 'correct'
       ? errorMessage(review.error)
@@ -113,7 +100,6 @@ export function ValueCard({
         if (window.getSelection()?.toString()) return; // selecting text to copy, not a click
         onShowSource(value.id);
       }}
-      onKeyDown={onKeyDown}
       className={cx(
         'relative cursor-pointer scroll-mt-2 overflow-hidden rounded-lg border bg-sheet px-4 py-3 transition-[border-color,box-shadow] duration-150',
         pending && missing && 'hatch-gap',
@@ -174,7 +160,6 @@ export function ValueCard({
                   size="sm"
                   disabled={!canApprove}
                   onClick={() => send({ action: 'approve' })}
-                  aria-keyshortcuts="a"
                   aria-describedby={labelId}
                 >
                   {review.isPending ? 'Saving…' : approveLabel}
@@ -185,7 +170,6 @@ export function ValueCard({
                 size="sm"
                 disabled={!canCorrect}
                 onClick={startCorrect}
-                aria-keyshortcuts="c"
                 aria-describedby={labelId}
               >
                 {value.isGap && !corrected ? 'Enter value' : 'Correct'}

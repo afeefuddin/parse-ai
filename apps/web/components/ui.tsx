@@ -34,13 +34,6 @@ export const Button = forwardRef<
   );
 });
 
-/** Keyboard shortcuts must never fire while the reviewer is typing. */
-export function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-  );
-}
-
 export const inputClass =
   'block w-full rounded-[3px] border border-rule-strong bg-sheet px-2.5 py-1.5 text-sm text-ink placeholder:text-graphite/70 focus-visible:border-ink aria-[invalid=true]:border-gap';
 
