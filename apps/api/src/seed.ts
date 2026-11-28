@@ -1,5 +1,3 @@
-
-
 /**
  * Seeds version 1 of every document in fixtures/documents.json. Idempotent: documents keep their manifest
  * ids, so a document that already exists is skipped (safe on every `docker compose up`).
