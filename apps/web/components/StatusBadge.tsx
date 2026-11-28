@@ -51,7 +51,7 @@ const VALUE_STATE_STYLES: Record<ValueState, string> = {
 };
 
 /** Glyphs give each state a shape as well as a colour. */
-const VALUE_STATE_GLYPHS: Record<ValueState, string> = {
+export const VALUE_STATE_GLYPHS: Record<ValueState, string> = {
   pending: '○',
   approved: '✓',
   corrected: '✎',

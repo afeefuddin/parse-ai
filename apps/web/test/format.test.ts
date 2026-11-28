@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Progress, ValueDto } from '@parse/contracts';
 import {
+  changeDelta,
   reviewedSummary,
   formatDate,
   formatMoney,
@@ -217,5 +218,72 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime('2026-11-27T11:55:00Z', now)).toBe('5 minutes ago');
     expect(formatRelativeTime('2026-11-27T09:00:00Z', now)).toBe('3 hours ago');
     expect(formatRelativeTime('2026-11-26T12:00:00Z', now)).toBe('yesterday');
+  });
+});
+
+describe('changeDelta', () => {
+  const prev = (normalizedValue: ValueDto['normalizedValue'], extra: object = {}) => ({
+    versionNumber: 1,
+    valueId: 'p',
+    rawValue: 'x',
+    normalizedValue,
+    evidenceQuote: null,
+    isGap: false,
+    gapReason: null,
+    latestReview: null,
+    ...extra,
+  });
+  const changed = (
+    fieldType: ValueDto['fieldType'],
+    now: NonNullable<ValueDto['normalizedValue']>,
+    previous: ReturnType<typeof prev>,
+  ) =>
+    value({
+      id: 'v',
+      fieldType,
+      changeKind: 'changed',
+      effectiveValue: { raw: 'x', normalized: now },
+      previous,
+    });
+
+  it('gives an exact signed money difference', () => {
+    const usd = (amount: string) => ({ amount, currency: 'USD' });
+    expect(changeDelta(changed('money', usd('6126.45'), prev(usd('5230.29'))))).toBe('+$896.16');
+    expect(changeDelta(changed('money', usd('1200'), prev(usd('1250.5'))))).toBe('−$50.50');
+    expect(changeDelta(changed('money', usd('0.3'), prev(usd('0.1'))))).toBe('+$0.20');
+  });
+
+  it('compares against the previous correction, not its LLM value', () => {
+    const usd = (amount: string) => ({ amount, currency: 'USD' });
+    const corrected = prev(usd('1'), {
+      latestReview: {
+        id: 'r',
+        action: 'corrected',
+        correctedRaw: '$100',
+        correctedNormalized: usd('100'),
+        note: null,
+        origin: 'manual',
+        carriedFromVersion: null,
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    });
+    expect(changeDelta(changed('money', usd('150'), corrected))).toBe('+$50.00');
+  });
+
+  it('uses points for percentages and ignores float noise', () => {
+    expect(changeDelta(changed('percent', 4.2, prev(4.6)))).toBe('−0.4 pts');
+    expect(changeDelta(changed('number', 0.3, prev(0.1)))).toBe('+0.2');
+  });
+
+  it('has nothing to say for text, dates, gaps, other currencies or no movement', () => {
+    expect(changeDelta(changed('string', 'b', prev('a')))).toBeNull();
+    expect(changeDelta(changed('date', '2025-10-14', prev('2025-09-14')))).toBeNull();
+    expect(changeDelta(changed('number', 5, prev(null, { isGap: true })))).toBeNull();
+    expect(
+      changeDelta(
+        changed('money', { amount: '5', currency: 'EUR' }, prev({ amount: '4', currency: 'USD' })),
+      ),
+    ).toBeNull();
+    expect(changeDelta(changed('number', 5, prev(5)))).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { ApiError, errorMessage } from '../lib/api';
 import {
   FIELD_TYPE_LABELS,
+  changeDelta,
   effectiveDisplay,
   extractedDisplay,
   humanizeField,
@@ -12,7 +13,7 @@ import {
 } from '../lib/format';
 import { useReview } from '../lib/queries';
 import { ReviewHistory } from './ReviewHistory';
-import { ValueStateBadge } from './StatusBadge';
+import { VALUE_STATE_GLYPHS, ValueStateBadge } from './StatusBadge';
 import { CorrectForm } from './CorrectForm';
 import { Button, cx } from './ui';
 
@@ -117,10 +118,13 @@ export function ValueCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-2">
-          <h4 id={labelId} className="text-[13px] leading-tight font-semibold text-graphite">
+          <h4 id={labelId} className="text-[13px] leading-tight font-semibold text-ink">
             {label}
           </h4>
-          <span className="text-xs text-graphite">{FIELD_TYPE_LABELS[value.fieldType]}</span>
+          <span className="text-xs text-graphite">
+            <span aria-hidden="true">· </span>
+            {FIELD_TYPE_LABELS[value.fieldType]}
+          </span>
         </div>
         <div className="flex items-center gap-1.5">
           <ValueStateBadge state={value.state} gap={missing} />
@@ -153,7 +157,7 @@ export function ValueCard({
       <ChangeNotes value={value} />
 
       {value.evidence && (
-        <SourcePill
+        <SourceLine
           quote={value.evidence.quote}
           label={corrected ? 'Extraction source' : 'Source'}
           selected={selected}
@@ -217,8 +221,8 @@ export function ValueCard({
   );
 }
 
-/** The quote as a highlighter-yellow pill; clicking it scrolls the document text to that exact passage. */
-function SourcePill({
+/** The quote, marked like the highlighter in the document text; clicking scrolls the text to that passage. */
+function SourceLine({
   quote,
   label,
   selected,
@@ -235,28 +239,32 @@ function SourcePill({
       onClick={onClick}
       title={quote}
       aria-label={`${label}: “${quote}”. Show in document text`}
-      className={cx(
-        'mt-2.5 flex max-w-full cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-left text-[13px] transition-colors duration-150',
-        selected
-          ? 'border-[#e3bf3c] bg-highlight text-ink'
-          : 'border-[#efd986] bg-highlight-faint text-ink/80 hover:border-[#e3bf3c] hover:bg-highlight hover:text-ink',
-      )}
+      className="group mt-3 flex w-full max-w-full cursor-pointer items-center gap-2 text-left text-[13px]"
     >
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sheet px-2 py-0.5 text-xs font-semibold text-ink">
+      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-graphite group-hover:text-ink">
         <svg
           aria-hidden="true"
           viewBox="0 0 16 16"
-          className="size-3"
+          className="size-3.5"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.6"
+          strokeWidth="1.5"
         >
           <path d="M4 1.75h5.5L13 5.25v9H4z" strokeLinejoin="round" />
           <path d="M6.5 8.5h4M6.5 11h4" strokeLinecap="round" />
         </svg>
         {label}
       </span>
-      <span className="min-w-0 truncate">{quote}</span>
+      <span className="min-w-0 truncate">
+        <mark
+          className={cx(
+            'rounded-[3px] px-1 py-0.5 text-ink transition-colors duration-150 box-decoration-clone',
+            selected ? 'bg-highlight' : 'bg-highlight-faint group-hover:bg-highlight',
+          )}
+        >
+          {quote}
+        </mark>
+      </span>
     </button>
   );
 }
@@ -310,30 +318,50 @@ function ValueBody({
   return <p className="mt-1 text-xl font-semibold tracking-tight break-words">{effective}</p>;
 }
 
+const REVIEW_TEXT_STYLES = { approved: 'text-approved', corrected: 'text-corrected' } as const;
+
+/** What this field looked like in the version this one was compared against. */
 function ChangeNotes({ value }: { value: ValueDto }) {
   const { previous, latestReview } = value;
   if (value.changeKind === 'changed' && previous) {
     const prev = previousDisplay(previous, value.fieldType);
-    const prevReview = previous.latestReview ? previous.latestReview.action : 'not reviewed';
+    const prevAction = previous.latestReview?.action;
+    const delta = changeDelta(value);
     return (
-      <p className="mt-1.5 text-sm">
-        <span className="font-semibold text-pending">
-          Changed since version {previous.versionNumber}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rule bg-desk/60 px-2.5 py-1.5 text-[13px]">
+        <span className="sr-only">Changed since version {previous.versionNumber}.</span>
+        <span
+          aria-hidden="true"
+          title={`Version ${previous.versionNumber}`}
+          className="rounded-[3px] border border-rule-strong/40 bg-sheet px-1 font-mono text-[11px] leading-4 font-semibold text-graphite"
+        >
+          v{previous.versionNumber}
         </span>
-        <span className="text-graphite">
-          {' '}
-          — version {previous.versionNumber} had{' '}
-          <span className="text-ink">{prev ?? 'not found'}</span> · {prevReview}
-        </span>
-      </p>
+        <span className="text-graphite">was</span>
+        <span className="font-medium break-words text-ink">{prev ?? 'not found'}</span>
+        {prevAction ? (
+          <span className={cx('text-xs font-medium', REVIEW_TEXT_STYLES[prevAction])}>
+            <span aria-hidden="true">{VALUE_STATE_GLYPHS[prevAction]} </span>
+            {prevAction}
+          </span>
+        ) : (
+          <span className="text-xs text-graphite">not reviewed</span>
+        )}
+        {delta && (
+          <span className="ml-auto font-semibold whitespace-nowrap text-pending">
+            <span className="sr-only">Difference: </span>
+            {delta}
+          </span>
+        )}
+      </div>
     );
   }
   if (value.state === 'carried_over' && latestReview) {
+    const from = latestReview.carriedFromVersion ?? previous?.versionNumber;
     return (
-      <p className="mt-1.5 text-sm text-carried">
-        Carried over from version{' '}
-        {latestReview.carriedFromVersion ?? previous?.versionNumber ?? '?'} ({latestReview.action})
-        <span className="text-graphite"> — the quote and value are unchanged</span>
+      <p className="mt-1.5 text-[13px] text-carried">
+        Unchanged since {from ? `v${from}` : 'the previous version'}
+        <span className="text-graphite"> · review carried over</span>
       </p>
     );
   }

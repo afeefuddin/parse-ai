@@ -132,6 +132,55 @@ export function previousDisplay(previous: PreviousValueDto, type: FieldType): st
   return formatNormalized(type, previous.normalizedValue) ?? previous.rawValue;
 }
 
+/** The previous version's effective normalized value (its correction wins over its LLM value). */
+function previousNormalized(previous: PreviousValueDto): NormalizedValue | null {
+  const review = previous.latestReview;
+  if (review?.action === 'corrected') return review.correctedNormalized;
+  return previous.isGap ? null : previous.normalizedValue;
+}
+
+/** Exact decimal difference of two amount strings, as a signed decimal string. */
+function subtractDecimal(a: string, b: string): string {
+  const scale = Math.max(a.split('.')[1]?.length ?? 0, b.split('.')[1]?.length ?? 0);
+  const toUnits = (s: string) => {
+    const [int = '0', frac = ''] = s.replace(/^-/, '').split('.');
+    const units = BigInt(int + frac.padEnd(scale, '0'));
+    return s.startsWith('-') ? -units : units;
+  };
+  const diff = toUnits(a) - toUnits(b);
+  const abs = (diff < 0n ? -diff : diff).toString().padStart(scale + 1, '0');
+  const body = scale ? `${abs.slice(0, -scale)}.${abs.slice(-scale)}` : abs;
+  return diff < 0n ? `-${body}` : body;
+}
+
+/**
+ * How far a changed numeric value moved since the previous version, e.g. "+$896.16" or "−0.4 pts".
+ * null when the values aren't comparable numbers (text, dates, gaps, different currencies).
+ */
+export function changeDelta(value: ValueDto): string | null {
+  if (!value.previous || !value.effectiveValue) return null;
+  const now = value.effectiveValue.normalized;
+  const before = previousNormalized(value.previous);
+  if (before === null) return null;
+  const sign = (negative: boolean) => (negative ? '−' : '+');
+
+  if (isMoney(now) && isMoney(before)) {
+    if (now.currency !== before.currency) return null;
+    const diff = subtractDecimal(now.amount, before.amount);
+    if (/^-?0*\.?0*$/.test(diff)) return null;
+    const negative = diff.startsWith('-');
+    return `${sign(negative)}${formatMoney({ amount: diff.replace(/^-/, ''), currency: now.currency })}`;
+  }
+  if (typeof now === 'number' && typeof before === 'number') {
+    // Round away float noise (0.1 + 0.2) without hiding a real difference.
+    const diff = Number((now - before).toPrecision(12));
+    if (diff === 0) return null;
+    const magnitude = formatNumber(Math.abs(diff));
+    return `${sign(diff < 0)}${magnitude}${value.fieldType === 'percent' ? ' pts' : ''}`;
+  }
+  return null;
+}
+
 // ---------- Ordering ----------
 
 export type ValueSectionKey = 'needs_review' | 'carried_over' | 'reviewed';
