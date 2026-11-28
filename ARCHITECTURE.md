@@ -222,6 +222,7 @@ Position is ignored, so text moving doesn't force a re-review, but any edit to t
 | ------------------------------------------ | ------------------ | ----------- | -------------------------------------------------- |
 | `LLM_PROVIDER`                             | —                  | worker      | `anthropic`, `openai`, `openai-compatible`, `mock` |
 | `LLM_MODEL`, `LLM_API_KEY`, `LLM_BASE_URL` | —                  | worker      | Model and credentials                              |
+| `LLM_TIMEOUT_MS`                           | 120000             | worker      | Upper bound for one LLM call, retries included     |
 | `LEASE_MS` / `HEARTBEAT_MS`                | 30000 / 10000      | worker      | Claim lease and renewal interval                   |
 | `RECONCILE_INTERVAL_MS`                    | 15000              | worker      | Reconciler period                                  |
 | `MAX_ATTEMPTS`                             | 3                  | worker      | Automatic attempts per Retry                       |
@@ -243,7 +244,7 @@ Position is ignored, so text moving doesn't force a re-review, but any edit to t
 | Postgres owns all state; Redis only signals    | A Redis flush or crash loses nothing                        | Up to 15 s extra delay when a push to Redis is missed            |
 | Leases instead of trusting process exit        | Correct for `kill -9`, partitions and hung workers          | A crashed extraction shows "Extracting" for 20–45 s              |
 | Attempt budget in Postgres, BullMQ retries off | One source of truth; poison documents stop after 3          | A clean shutdown still spends an attempt                         |
-| Supersede in-flight versions                   | The newest PDF wins; no work on versions nobody will review | An LLM call already in flight finishes and its result is dropped |
+| Supersede in-flight versions                   | The newest PDF wins; no work on versions nobody will review | An in-flight LLM call is cancelled at the next heartbeat         |
 | Append-only values and reviews                 | Full audit trail; history and carry-over for free           | Tables only grow                                                 |
 | Parsed text stored per version                 | Evidence for version N never depends on re-parsing          | Large documents would need the text in object storage            |
 | Reconciler re-enqueues every queued version    | Simple and idempotent (deterministic job ids)               | Linear in queued versions; at scale, batch by `enqueuedAt`       |

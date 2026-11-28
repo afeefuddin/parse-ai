@@ -47,6 +47,7 @@ One command starts Postgres, Redis and MinIO, runs the migrations, seeds version
 | `LLM_MODEL`                                                               | Model id, e.g. `claude-sonnet-5-5`                                                                                                                |
 | `LLM_API_KEY`                                                             | Provider key                                                                                                                                      |
 | `LLM_BASE_URL`                                                            | Optional base-URL override (proxies or gateways); required for `openai-compatible`                                                                |
+| `LLM_TIMEOUT_MS`                                                          | Upper bound for one LLM call, SDK retries included (default 120 s); a timeout fails the attempt as a retryable LLM error                          |
 | `LEASE_MS`, `RECONCILE_INTERVAL_MS`, `MAX_ATTEMPTS`, `WORKER_CONCURRENCY` | Worker tuning (defaults 30 s, 15 s, 3, 2)                                                                                                         |
 
 A missing or invalid LLM configuration is reported, not crashed on: affected documents show **failed · LLM not configured** and can be retried once it's fixed.
@@ -194,8 +195,6 @@ pnpm --filter @parse/extraction test:live   # optional: the configured real LLM 
 - **Browser end-to-end tests:** not included. Coverage today is unit tests plus integration tests against real services.
 - **The `mock` provider** only recognises the sample documents' wording. It's a test and demo tool.
 - **Graceful shutdown still uses up an attempt,** so three clean restarts during one extraction leave the version `failed` (and retryable). Planned fix: refund the attempt when a worker hands a claim back voluntarily.
-- **A superseded version's LLM call already in flight runs to completion** and its result is discarded. Planned fix: pass an abort signal to the SDK call.
-- **Orphaned S3 objects** from uploads whose database transaction failed aren't cleaned up. Planned fix: a lifecycle rule or a periodic sweep.
 - **A quote that appears more than once** is highlighted at its first occurrence.
 
 ## Scaling to 10,000 documents

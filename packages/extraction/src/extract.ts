@@ -8,6 +8,9 @@ import { normalizeValue } from './normalize.js';
 import { buildPrompt } from './prompt.js';
 import type { ExtractedField, ExtractionOutcome, LlmConfig } from './types.js';
 
+/** Generous for a one-shot structured extraction; a hung provider otherwise holds the claim forever. */
+export const DEFAULT_LLM_TIMEOUT_MS = 120_000;
+
 // No nullable/union members on purpose: providers cap union-typed parameters in strict structured output
 // (Anthropic: 16), and three nullable strings per field exceeded it at 6 fields. "Absent" is found=false
 // plus empty strings instead.
@@ -29,8 +32,10 @@ export async function extractDocument(input: {
   text: string;
   docType: DocumentType;
   config: LlmConfig;
+  /** Cancels the in-flight LLM request (worker shutdown, lost claim). */
+  abortSignal?: AbortSignal;
 }): Promise<ExtractionOutcome> {
-  const { text, docType, config } = input;
+  const { text, docType, config, abortSignal } = input;
   const problem = configProblem(config);
   if (problem) throw new ExtractionError('llm_not_configured', problem);
   let model: LanguageModel;
@@ -39,7 +44,15 @@ export async function extractDocument(input: {
   } catch (err) {
     throw new ExtractionError('llm_not_configured', `LLM not configured: ${errorMessage(err)}`);
   }
-  return extractWithModel({ text, docType, model, provider: config.provider, modelId: config.model });
+  return extractWithModel({
+    text,
+    docType,
+    model,
+    provider: config.provider,
+    modelId: config.model,
+    timeoutMs: config.timeoutMs ?? DEFAULT_LLM_TIMEOUT_MS,
+    abortSignal,
+  });
 }
 
 /** extractDocument with an already-built model; the seam tests use to inject AI SDK mock models. */
@@ -49,8 +62,10 @@ export async function extractWithModel(input: {
   model: LanguageModel;
   provider: string;
   modelId: string;
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
 }): Promise<ExtractionOutcome> {
-  const { text, docType, model, provider, modelId } = input;
+  const { text, docType, model, provider, modelId, timeoutMs = DEFAULT_LLM_TIMEOUT_MS, abortSignal } = input;
   const prompt = buildPrompt(docType, text);
 
   let output: Record<string, Entry>;
@@ -62,10 +77,17 @@ export async function extractWithModel(input: {
       prompt: prompt.user,
       output: Output.object({ schema: extractionSchema(docType) }),
       temperature: 0,
+      timeout: timeoutMs,
+      abortSignal,
     });
     output = result.output;
     rawResponse = { output, finishReason: result.finishReason, usage: result.usage };
   } catch (err) {
+    // The caller cancelled: surface its reason untouched so it isn't recorded as an LLM failure.
+    if (abortSignal?.aborted) throw abortSignal.reason;
+    if (isAbortError(err)) {
+      throw new ExtractionError('llm_error', `LLM call timed out after ${timeoutMs} ms`, { prompt });
+    }
     if (NoObjectGeneratedError.isInstance(err)) {
       throw new ExtractionError('invalid_response', `LLM response did not match the expected schema: ${err.message}`, {
         prompt,
@@ -130,4 +152,9 @@ function validateField(def: FieldDef, entry: Entry | undefined, text: string): E
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** With the caller's signal not aborted, an abort-shaped error can only come from our own timeout. */
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
 }

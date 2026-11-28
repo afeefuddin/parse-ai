@@ -218,7 +218,7 @@ async function extract(c: Claim, deps: ProcessorDeps, signal: AbortSignal) {
 
   const docType: DocumentType = version.document.type;
   const outcome = await stage('extract', signal, async () =>
-    extraction.extractDocument({ text, docType, config: extraction.llmConfigFromEnv() }),
+    extraction.extractDocument({ text, docType, config: extraction.llmConfigFromEnv(), abortSignal: signal }),
   );
   return { extraction: outcome, documentId: version.documentId, number: version.number };
 }

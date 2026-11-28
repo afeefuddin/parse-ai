@@ -37,6 +37,19 @@ function modelReturningText(text: string): MockLanguageModelV4 {
   });
 }
 
+/** Never answers; rejects only when the request's abort signal fires, like a real HTTP call. */
+function hangingModel(onCall: (signal: AbortSignal | undefined) => void): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: ({ abortSignal }) => {
+      onCall(abortSignal);
+      return new Promise((_, reject) => {
+        if (abortSignal?.aborted) return reject(abortSignal.reason as Error);
+        abortSignal?.addEventListener('abort', () => reject(abortSignal.reason as Error), { once: true });
+      });
+    },
+  });
+}
+
 const modelReturning = (output: Record<string, Entry>) => modelReturningText(JSON.stringify(output));
 
 const run = (model: MockLanguageModelV4, text = INVOICE_TEXT) =>
@@ -158,6 +171,39 @@ describe('extractDocument with a mocked language model', () => {
     expect(err).toMatchObject({ kind: 'llm_error' });
     expect((err as ExtractionError).message).toContain('socket hang up');
     expect((err as ExtractionError).debug.prompt?.user).toContain(INVOICE_TEXT);
+  });
+
+  it('fails a call that outlives the timeout with ExtractionError(llm_error), and cancels the request', async () => {
+    let requestSignal: AbortSignal | undefined;
+    const err = await extractWithModel({
+      text: INVOICE_TEXT,
+      docType: 'invoice',
+      model: hangingModel((s) => (requestSignal = s)),
+      provider: 'test',
+      modelId: 'test-model',
+      timeoutMs: 50,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ExtractionError);
+    expect(err).toMatchObject({ kind: 'llm_error', message: 'LLM call timed out after 50 ms' });
+    expect((err as ExtractionError).debug.prompt?.user).toContain(INVOICE_TEXT);
+    expect(requestSignal?.aborted).toBe(true);
+  });
+
+  it("rethrows the caller's abort reason untouched and cancels the request", async () => {
+    let requestSignal: AbortSignal | undefined;
+    const controller = new AbortController();
+    const reason = new Error('worker shutdown');
+    const pending = extractWithModel({
+      text: INVOICE_TEXT,
+      docType: 'invoice',
+      model: hangingModel((s) => (requestSignal = s)),
+      provider: 'test',
+      modelId: 'test-model',
+      abortSignal: controller.signal,
+    }).catch((e: unknown) => e);
+    controller.abort(reason);
+    expect(await pending).toBe(reason);
+    expect(requestSignal?.aborted).toBe(true);
   });
 
   it('maps a non-JSON response to ExtractionError(invalid_response) with the raw text', async () => {

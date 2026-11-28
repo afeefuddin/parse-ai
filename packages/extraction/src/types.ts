@@ -7,6 +7,8 @@ export interface LlmConfig {
   model: string;
   apiKey?: string;
   baseUrl?: string;
+  /** Upper bound for one LLM call, retries included. Unset means DEFAULT_LLM_TIMEOUT_MS. */
+  timeoutMs?: number;
   /** mock only: artificial latency, to exercise crash/supersede scenarios. */
   mockDelayMs?: number;
   /** mock only: make the call fail. */

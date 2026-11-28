@@ -48,6 +48,12 @@ describe('llmConfigFromEnv', () => {
     });
   });
 
+  it('reads a positive LLM_TIMEOUT_MS and ignores an invalid one', () => {
+    expect(llmConfigFromEnv({ LLM_MODEL: 'm', LLM_TIMEOUT_MS: '45000' }).timeoutMs).toBe(45_000);
+    expect(llmConfigFromEnv({ LLM_MODEL: 'm', LLM_TIMEOUT_MS: 'soon' })).not.toHaveProperty('timeoutMs');
+    expect(llmConfigFromEnv({ LLM_MODEL: 'm', LLM_TIMEOUT_MS: '0' })).not.toHaveProperty('timeoutMs');
+  });
+
   it('does not throw on an unknown provider; it falls back to anthropic', () => {
     expect(llmConfigFromEnv({ LLM_PROVIDER: 'gemini', LLM_MODEL: 'm' }).provider).toBe('anthropic');
   });
