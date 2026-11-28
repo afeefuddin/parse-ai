@@ -72,7 +72,6 @@ export interface VersionSummaryRow {
   status: VersionStatus;
   failureReason: string | null;
   createdAt: Date;
-  supersededBy: { number: number } | null;
 }
 
 export interface VersionDetailRow extends VersionSummaryRow {
@@ -174,7 +173,8 @@ export function toVersionSummaryDto(v: VersionSummaryRow): VersionSummaryDto {
     number: v.number,
     status: v.status,
     failureReason: v.failureReason,
-    supersededByVersion: v.supersededBy?.number ?? null,
+    // Only the newest version is ever in flight, so a superseded version N was always replaced by N+1.
+    supersededByVersion: v.status === 'superseded' ? v.number + 1 : null,
     createdAt: v.createdAt.toISOString(),
   };
 }

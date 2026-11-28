@@ -66,8 +66,6 @@ model DocumentVersion {
   status        VersionStatus @default(queued)
   /// Object key of the PDF in S3/MinIO.
   storageKey    String
-  sha256        String
-  byteSize      Int
   /// Parsed text of THIS version (evidence is validated and highlighted against it).
   parsedText    String?
   failureReason String?
@@ -80,10 +78,6 @@ model DocumentVersion {
   leaseExpiresAt DateTime?
   /// Last time a job was pushed to Redis for this version (reconciler uses it).
   enqueuedAt    DateTime?
-
-  supersededById String?          @unique
-  supersededBy   DocumentVersion? @relation("Supersede", fields: [supersededById], references: [id])
-  supersedes     DocumentVersion? @relation("Supersede")
 
   /// Version this one was diffed against for carry-over (latest extracted older version at commit time).
   baseVersionId String?
@@ -107,7 +101,6 @@ model ExtractionRun {
   versionId   String
   version     DocumentVersion @relation(fields: [versionId], references: [id])
   attempt     Int
-  workerId    String
   provider    String?
   model       String?
   prompt      Json?
@@ -161,9 +154,9 @@ model Review {
   correctedNormalized Json?
   note                String?
   origin              ReviewOrigin   @default(manual)
-  carriedFromReviewId String?
+  carriedFromReviewId String?        @unique
   carriedFrom         Review?        @relation("Carry", fields: [carriedFromReviewId], references: [id])
-  carriedTo           Review[]       @relation("Carry")
+  carriedTo           Review?        @relation("Carry")
   createdAt           DateTime       @default(now())
   /// Insertion order. "Latest review wins" orders by this, never by createdAt: now() is the transaction
   /// start (which can precede the document lock) and millisecond timestamps tie.

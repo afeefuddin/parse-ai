@@ -46,7 +46,7 @@ describe('schema guards', () => {
 describe('reconcile: expired leases', () => {
   it('returns an extracting version with an expired lease to queued, abandons its run and enqueues the next attempt', async () => {
     const { versionId } = await seedVersion(prisma, { status: 'extracting', attempts: 1, leaseExpiresAt: past() });
-    await prisma.extractionRun.create({ data: { versionId, attempt: 1, workerId: 'dead-worker' } });
+    await prisma.extractionRun.create({ data: { versionId, attempt: 1 } });
 
     const summary = await reconcile(deps);
 
@@ -70,7 +70,7 @@ describe('reconcile: expired leases', () => {
 
   it('fails a version that was interrupted with no attempts left', async () => {
     const { versionId } = await seedVersion(prisma, { status: 'extracting', attempts: 3, leaseExpiresAt: past() });
-    await prisma.extractionRun.create({ data: { versionId, attempt: 3, workerId: 'dead-worker' } });
+    await prisma.extractionRun.create({ data: { versionId, attempt: 3 } });
 
     const summary = await reconcile(deps);
 

@@ -93,7 +93,7 @@ async function processClaimed(versionId: string, deps: ProcessorDeps, log: Logge
   if (claimed.kind === 'exhausted') return { outcome: 'exhausted', attempt: null, detail: `after ${claimed.used} attempts` };
 
   const { attempt } = claimed;
-  const run = await deps.prisma.extractionRun.create({ data: { versionId, attempt, workerId: deps.workerId }, select: { id: true } });
+  const run = await deps.prisma.extractionRun.create({ data: { versionId, attempt }, select: { id: true } });
   const ownership: Claim = { versionId, attempt, runId: run.id };
   log.info({ event: 'extraction_claimed', attempt }, 'claimed version');
 

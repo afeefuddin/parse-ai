@@ -75,7 +75,7 @@ fixtures/     Sample PDFs, manifest, expected fields per document type
 | `packages/db`         | One owner for the schema and migrations.                                                                                                                                 |
 | `apps/api`            | The request path only. It never waits on the LLM.                                                                                                                        |
 | `apps/worker`         | Scales and restarts independently of the API, so a slow LLM can't hold up requests.                                                                                      |
-| `apps/web`            | Reaches the API through a runtime `/api/*` proxy route, so there's no CORS setup and no API URL fixed at build time.                                                     |
+| `apps/web`            | Calls the API directly from the browser, on port 4000 of the host that served the page unless `NEXT_PUBLIC_API_URL` says otherwise. The API answers CORS itself.         |
 
 `turbo.json` runs `build`, `typecheck`, `lint` and `test` in dependency order, with Prisma's `db:generate` first. `test:integration` is never cached and runs against real services. The Dockerfile builds the monorepo once. The API, worker, migration and seed services share one image, and the web app ships Next's standalone output.
 
@@ -86,13 +86,12 @@ fixtures/     Sample PDFs, manifest, expected fields per document type
 ```
 Document 1─* DocumentVersion 1─* ExtractionRun           one row per attempt: prompt, raw response, error, outcome
                    │      └──1─* ExtractedValue 1─* Review   append-only
-                   ├─ baseVersion  → version it was compared against for carry-over
-                   └─ supersededBy → newer version that replaced it before it finished
+                   └─ baseVersion  → version it was compared against for carry-over
 ExtractedValue.previousValue → same field in the base version
 Review.carriedFrom           → the review it was copied from
 ```
 
-- **A version is the unit of extraction.** It holds its status (`queued · extracting · extracted · failed · superseded`), its S3 key and sha256, **its own parsed text**, and the claim fields `attempts`, `leaseExpiresAt` and `attemptsAtLastRetry`. Review and highlighting for version N always use version N's text, even after N+1 exists.
+- **A version is the unit of extraction.** It holds its status (`queued · extracting · extracted · failed · superseded`), its S3 key, **its own parsed text**, and the claim fields `attempts`, `leaseExpiresAt` and `attemptsAtLastRetry`. Review and highlighting for version N always use version N's text, even after N+1 exists.
 - **`ExtractedValue` is the LLM's output and is never changed.** `@@unique([versionId, field])` guarantees, at the database level, that a version never gets a field twice. A gap is a row with `isGap = true`, a null value and a `gapReason`.
 - **Corrections are stored beside the LLM value, not over it.** `Review` rows are append-only: `approved`, or `corrected` with the corrected value and an optional note. Their origin is `manual` or `carried_over`. The latest review wins, ordered by a database sequence (`seq`) rather than a timestamp, so the API and the worker always pick the same one. The effective value is the latest correction if there is one, otherwise the LLM value. So the original output, every review and every carry-over stay auditable, and reviewing again just adds a row.
 - **The database enforces the invariants the code relies on**, through `CHECK` constraints:

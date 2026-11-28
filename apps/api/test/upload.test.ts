@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { isPdf, titleFromFilename } from '../src/upload.js';
+import { hasPdfSignature, isPdfType, titleFromFilename } from '../src/upload.js';
 
 const bytes = (s: string) => Buffer.from(s, 'latin1');
 
-describe('isPdf', () => {
-  it('accepts application/pdf with the %PDF- signature', () => {
-    expect(isPdf('application/pdf', bytes('%PDF-1.7\n...'))).toBe(true);
+describe('PDF checks', () => {
+  it('accepts the %PDF- signature', () => {
+    expect(hasPdfSignature(bytes('%PDF-1.7\n...'))).toBe(true);
   });
 
-  it('rejects a PDF mimetype whose bytes are not a PDF', () => {
-    expect(isPdf('application/pdf', bytes('<html>%PDF-'))).toBe(false);
-  });
-
-  it('rejects real PDF bytes declared with another mimetype', () => {
-    expect(isPdf('text/plain', bytes('%PDF-1.7'))).toBe(false);
+  it('rejects bytes that only contain the signature later', () => {
+    expect(hasPdfSignature(bytes('<html>%PDF-'))).toBe(false);
   });
 
   it('rejects input shorter than the signature', () => {
-    expect(isPdf('application/pdf', bytes('%PD'))).toBe(false);
+    expect(hasPdfSignature(bytes('%PD'))).toBe(false);
+  });
+
+  it('accepts only the application/pdf content type', () => {
+    expect(isPdfType('application/pdf')).toBe(true);
+    expect(isPdfType('text/plain')).toBe(false);
   });
 });
 

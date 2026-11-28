@@ -223,7 +223,6 @@ describe('toVersionDetailDto', () => {
       failureReason: null,
       createdAt: t(0),
       parsedText: 'text',
-      supersededBy: null,
       baseVersion: { number: 1 },
       values: [value({ id: 'b', field: 'total_amount' }), value({ id: 'a', field: 'invoice_number', fieldType: 'string' })],
       ...overrides,
@@ -242,7 +241,7 @@ describe('toVersionDetailDto', () => {
   });
 
   it('maps version links to numbers', () => {
-    const dto = toVersionDetailDto(version({ status: 'superseded', supersededBy: { number: 3 } }), 'invoice', false);
+    const dto = toVersionDetailDto(version({ status: 'superseded' }), 'invoice', false);
     expect(dto.supersededByVersion).toBe(3);
     expect(dto.baseVersion).toBe(1);
     expect(dto.createdAt).toBe(t(0).toISOString());

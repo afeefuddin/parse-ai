@@ -1,4 +1,3 @@
-/** Read models. Each loader fetches a whole DTO with a fixed number of queries (no per-value round trips). */
 import type { DocumentDetailDto, DocumentSummaryDto, Progress, VersionDetailDto } from '@parse/contracts';
 import type { Prisma, PrismaClient } from '@parse/db';
 import { computeProgress, toVersionDetailDto, toVersionSummaryDto } from './dto.js';
@@ -10,7 +9,6 @@ const reviewInclude = {
 } satisfies Prisma.ReviewInclude;
 
 const versionDetailInclude = {
-  supersededBy: { select: { number: true } },
   baseVersion: { select: { number: true } },
   values: {
     include: {
@@ -28,7 +26,6 @@ const versionSummarySelect = {
   createdAt: true,
   updatedAt: true,
   attempts: true,
-  supersededBy: { select: { number: true } },
 } satisfies Prisma.DocumentVersionSelect;
 
 const progressValuesSelect = {

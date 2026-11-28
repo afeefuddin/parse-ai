@@ -1,3 +1,4 @@
+import { ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
@@ -40,6 +41,11 @@ export function createHarness() {
     queue,
     app: appWith(),
     appWith,
+    /** Every stored PDF key; uploads that fail must leave none behind. */
+    async storedKeys(): Promise<string[]> {
+      const out = await storage.client.send(new ListObjectsV2Command({ Bucket: env('S3_BUCKET'), Prefix: 'documents/' }));
+      return (out.Contents ?? []).map((o) => o.Key ?? '').sort();
+    },
     async reset() {
       await prisma.$executeRawUnsafe(
         'TRUNCATE reviews, extracted_values, extraction_runs, document_versions, documents RESTART IDENTITY CASCADE',
@@ -95,7 +101,7 @@ export async function simulateExtraction(
   const values = opts.values ?? INVOICE_V1;
   const types = new Map(FIELDS.invoice.map((f) => [f.field, f.type]));
   const run = await prisma.extractionRun.create({
-    data: { versionId, attempt: 1, workerId: 'test', outcome: 'succeeded', finishedAt: new Date() },
+    data: { versionId, attempt: 1, outcome: 'succeeded', finishedAt: new Date() },
   });
   const ids: Record<string, string> = {};
   for (const v of values) {

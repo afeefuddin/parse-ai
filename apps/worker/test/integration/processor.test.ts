@@ -59,7 +59,6 @@ describe('processVersion: single attempt', () => {
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({
       attempt: 1,
-      workerId: 'test-worker',
       outcome: 'succeeded',
       provider: 'fake',
       model: 'fake-model',
@@ -399,7 +398,7 @@ describe('processVersion: re-extraction carry-over', () => {
     // What the API does on a new upload: create v3 and supersede in-flight older versions in one transaction.
     const v3 = await prisma.$transaction(async (tx) => {
       const created = await seedVersion(tx as unknown as PrismaClient, { documentId: v1.documentId, number: 3, storageKey: invoiceKey });
-      await tx.documentVersion.update({ where: { id: v2.versionId }, data: { status: 'superseded', supersededById: created.versionId, leaseExpiresAt: null } });
+      await tx.documentVersion.update({ where: { id: v2.versionId }, data: { status: 'superseded', leaseExpiresAt: null } });
       return created;
     });
     release.resolve();

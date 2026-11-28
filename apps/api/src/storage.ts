@@ -1,7 +1,19 @@
-import { CreateBucketCommand, HeadBucketCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
+import type { Readable } from 'node:stream';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException,
+} from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 
 export interface Storage {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** Streams a body of unknown length. Holds at most one 5 MB part in memory at a time. */
+  putStream(key: string, body: Readable, contentType: string): Promise<void>;
+  remove(key: string): Promise<void>;
   ensureBucket(): Promise<void>;
 }
 
@@ -25,7 +37,9 @@ export function createS3Storage(config: S3Config): Storage & { client: S3Client 
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
     ...(config.accessKeyId && config.secretAccessKey
-      ? { credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey } }
+      ? {
+          credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+        }
       : {}),
   });
   const Bucket = config.bucket;
@@ -34,6 +48,16 @@ export function createS3Storage(config: S3Config): Storage & { client: S3Client 
     client,
     async put(key, bytes, contentType) {
       await client.send(new PutObjectCommand({ Bucket, Key: key, Body: bytes, ContentType: contentType }));
+    },
+    async putStream(key, body, contentType) {
+      await new Upload({
+        client,
+        params: { Bucket, Key: key, Body: body, ContentType: contentType },
+        queueSize: 1,
+      }).done();
+    },
+    async remove(key) {
+      await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
     },
     async ensureBucket() {
       try {

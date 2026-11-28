@@ -8,8 +8,15 @@ import type {
   VersionDetailDto,
 } from '@parse/contracts';
 
-/** Same-origin prefix; the Next route handler forwards it to the API so the browser never needs its address. */
-const BASE = '/api';
+/**
+ * The browser calls the API directly. By default it is on port 4000 of whichever host served this page,
+ * so the same build works on localhost, a LAN address or Tailscale. NEXT_PUBLIC_API_URL (read at build) overrides it.
+ */
+function apiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (configured) return configured.replace(/\/+$/, '');
+  return `${window.location.protocol}//${window.location.hostname}:4000`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -40,7 +47,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${BASE}${path}`, { ...init, headers: { Accept: 'application/json', ...init?.headers } });
+    response = await fetch(`${apiBase()}${path}`, { ...init, headers: { Accept: 'application/json', ...init?.headers } });
   } catch {
     throw new ApiError(0, 'network_error', 'Could not reach the server. Check your connection and try again.');
   }

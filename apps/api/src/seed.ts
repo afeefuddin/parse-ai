@@ -1,9 +1,11 @@
+
+
 /**
  * Seeds version 1 of every document in fixtures/documents.json. Idempotent: documents keep their manifest
  * ids, so a document that already exists is skipped (safe on every `docker compose up`).
  * Later versions in the manifest are deliberately not seeded — they exist to exercise re-extraction.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,8 +71,6 @@ async function main() {
             number: 1,
             status: 'queued',
             storageKey,
-            sha256: createHash('sha256').update(bytes).digest('hex'),
-            byteSize: bytes.length,
           },
           select: { id: true, attempts: true },
         });

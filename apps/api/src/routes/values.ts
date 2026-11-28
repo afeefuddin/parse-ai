@@ -4,6 +4,7 @@ import type { Prisma } from '@parse/db';
 import { normalizeValue } from '@parse/extraction';
 import type { AppDeps } from '../app.js';
 import { HttpError, notFound } from '../errors.js';
+import { validationError } from '../http.js';
 import { loadVersionDetail, lockDocument } from '../queries.js';
 
 export function valuesRouter({ prisma }: AppDeps): Router {
@@ -11,14 +12,7 @@ export function valuesRouter({ prisma }: AppDeps): Router {
 
   router.post('/:id/review', async (req, res) => {
     const parsed = reviewRequestSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new HttpError(
-        400,
-        'validation_error',
-        'Request validation failed',
-        parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
-      );
-    }
+    if (!parsed.success) throw validationError(parsed.error.issues);
     const body = parsed.data;
 
     const value = await prisma.extractedValue.findUnique({

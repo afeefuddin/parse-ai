@@ -66,8 +66,6 @@ export async function seedVersion(prisma: PrismaClient, input: SeedVersionInput 
       number: input.number ?? 1,
       status: input.status ?? 'queued',
       storageKey: input.storageKey ?? `${TEST_S3_PREFIX}missing-${randomUUID()}.pdf`,
-      sha256: 'test',
-      byteSize: 1,
       attempts: input.attempts ?? 0,
       attemptsAtLastRetry: input.attemptsAtLastRetry ?? 0,
       leaseExpiresAt: input.leaseExpiresAt ?? null,

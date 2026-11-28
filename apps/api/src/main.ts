@@ -34,8 +34,13 @@ async function main() {
   // Redis is optional at boot: reads keep working, and uploads stay `queued` until the reconciler pushes them.
   const queue = createBullQueue({ redisUrl: required('REDIS_URL'), logger });
 
+  const corsOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
   await storage.ensureBucket();
-  const server = createApp({ prisma, storage, queue, logger }).listen(port, () => logger.info({ port }, 'api listening'));
+  const server = createApp({ prisma, storage, queue, logger, corsOrigins }).listen(port, () => logger.info({ port }, 'api listening'));
 
   let shuttingDown = false;
   const shutdown = (signal: string) => {

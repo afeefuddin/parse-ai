@@ -8,13 +8,15 @@ import type { ExtractionQueue } from './queue.js';
 import { documentsRouter } from './routes/documents.js';
 import { valuesRouter } from './routes/values.js';
 import type { Storage } from './storage.js';
-import { MAX_UPLOAD_BYTES } from './upload.js';
+import { fileTooLarge } from './upload.js';
 
 export interface AppDeps {
   prisma: PrismaClient;
   storage: Storage;
   queue: ExtractionQueue;
   logger: Logger;
+  /** Browser origins allowed to call the API. Empty: any origin on the API's own host (localhost, LAN, Tailscale). */
+  corsOrigins?: readonly string[];
 }
 
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -43,6 +45,38 @@ function requestContext(logger: Logger): RequestHandler {
   };
 }
 
+/**
+ * The web app calls the API straight from the browser, so the API answers CORS itself. There are no cookies
+ * or credentials, so CORS only decides which pages may read responses and send JSON.
+ */
+function cors(allowed: readonly string[]): RequestHandler {
+  return (req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && isAllowedOrigin(origin, req.hostname, allowed)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('access-control-expose-headers', 'x-request-id');
+      res.vary('origin');
+      if (req.method === 'OPTIONS') {
+        res.setHeader('access-control-allow-methods', 'GET, POST');
+        res.setHeader('access-control-allow-headers', 'content-type, x-request-id');
+        res.setHeader('access-control-max-age', '600');
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  };
+}
+
+export function isAllowedOrigin(origin: string, apiHost: string, allowed: readonly string[]): boolean {
+  if (allowed.length > 0) return allowed.includes(origin);
+  try {
+    return new URL(origin).hostname === apiHost;
+  } catch {
+    return false;
+  }
+}
+
 /** Body-parser errors carry an HTTP status and a `type` discriminator. */
 function isBodyParserError(err: unknown): err is { status: number; type: string } {
   return typeof err === 'object' && err !== null && 'type' in err && 'status' in err && typeof err.status === 'number';
@@ -52,7 +86,7 @@ function toHttpError(err: unknown): HttpError | null {
   if (err instanceof HttpError) return err;
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return new HttpError(413, 'file_too_large', `File exceeds the ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB limit`);
+      return fileTooLarge();
     }
     return new HttpError(400, 'invalid_upload', err.message, { code: err.code, field: err.field });
   }
@@ -82,6 +116,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.set('query parser', 'simple');
 
   app.use(requestContext(deps.logger));
+  app.use(cors(deps.corsOrigins ?? []));
   app.use((_req, res, next) => {
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('cache-control', 'no-store');
